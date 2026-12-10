@@ -28,9 +28,10 @@ Homepage = "https://github.com/MarleyS439/octano"
 Repository = "https://github.com/MarleyS439/octano"
 Issues = "https://github.com/MarleyS439/octano/issues"
 
-# App gráfico: usa gui-scripts (sem console no Windows); no Linux o comando
-# octano também funciona a partir do terminal.
-[project.gui-scripts]
+# Comando de terminal: abre a janela e também oferece subcomandos de shell
+# (octano recent / doctor / --version). Em console-script a saída de texto
+# aparece normalmente no terminal.
+[project.scripts]
 octano = "gitgh.app:main"
 
 [tool.setuptools]
