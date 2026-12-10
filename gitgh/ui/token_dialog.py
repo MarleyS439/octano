@@ -27,9 +27,9 @@ class TokenDialog(QDialog):
         v = QVBoxLayout(self)
 
         if not self.state.gh.installed():
-            v.addWidget(QLabel(
+            v.addWidget(QLabel(t(
                 "O GitHub CLI (gh) não está instalado.\n"
-                "Instale com: sudo pacman -S github-cli"))
+                "Instale a partir de https://cli.github.com")))
             btn = QPushButton("Fechar")
             btn.clicked.connect(self.reject)
             v.addWidget(btn)

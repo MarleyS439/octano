@@ -9,11 +9,30 @@ A abertura usa ``QProcess.startDetached`` (não bloqueia o app e sobrevive a ele
 """
 from __future__ import annotations
 
+import configparser
+import os
+import shlex
 import shutil
 import subprocess
 from dataclasses import dataclass, field
 
 from PySide6.QtCore import QProcess
+from PySide6.QtGui import QIcon
+
+# Fallbacks genéricos que EXISTEM no tema Breeze (text-editor não existe).
+_GENERIC_ICONS = ["accessories-text-editor", "applications-development",
+                  "text-x-generic", "application-x-executable"]
+
+_FIELD_CODES = {"%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N",
+                "%i", "%c", "%k", "%v", "%m"}
+
+_APP_DIRS = [
+    os.path.expanduser("~/.local/share/applications"),
+    "/usr/share/applications",
+    "/usr/local/share/applications",
+    os.path.expanduser("~/.local/share/flatpak/exports/share/applications"),
+    "/var/lib/flatpak/exports/share/applications",
+]
 
 
 @dataclass
@@ -22,6 +41,7 @@ class Editor:
     name: str
     icons: list[str]            # nomes de ícone do tema (com fallback)
     argv: list[str] = field(default_factory=list)   # comando base; o caminho é anexado
+    icon_hint: str = ""         # caminho absoluto ou nome de ícone vindo do .desktop
 
 
 # (key, nome, ícones, comandos de PATH candidatos, app ID Flatpak)
@@ -81,6 +101,111 @@ _SPECS: list[tuple[str, str, list[str], list[str], str]] = [
 _cache: list[Editor] | None = None
 
 
+def _parse_desktop(path: str) -> tuple[list[str], str, str]:
+    """Lê um arquivo .desktop → (argv do Exec sem field codes, Icon, Name)."""
+    cp = configparser.ConfigParser(interpolation=None, strict=False)
+    try:
+        cp.read(path, encoding="utf-8")
+    except (OSError, configparser.Error):
+        return [], "", ""
+    if not cp.has_section("Desktop Entry"):
+        return [], "", ""
+    sec = cp["Desktop Entry"]
+    exec_str = sec.get("Exec", "")
+    icon = sec.get("Icon", "")
+    name = sec.get("Name", "")
+    try:
+        tokens = shlex.split(exec_str)
+    except ValueError:
+        tokens = exec_str.split()
+    argv = [tok for tok in tokens if tok not in _FIELD_CODES]
+    return argv, icon, name
+
+
+def _scan_desktops() -> list[tuple[set[str], str]]:
+    """Índice (conjunto de chaves em minúsculas, valor do Icon) de cada .desktop."""
+    index: list[tuple[set[str], str]] = []
+    for d in _APP_DIRS:
+        if not os.path.isdir(d):
+            continue
+        try:
+            names = os.listdir(d)
+        except OSError:
+            continue
+        for fn in names:
+            if not fn.endswith(".desktop"):
+                continue
+            argv, icon, _name = _parse_desktop(os.path.join(d, fn))
+            if not icon:
+                continue
+            keys: set[str] = {fn[:-len(".desktop")].lower()}
+            if argv:
+                keys.add(os.path.basename(argv[0]).lower())
+                if argv[0] == "flatpak" and "run" in argv:
+                    try:
+                        keys.add(argv[argv.index("run") + 1].lower())
+                    except (ValueError, IndexError):
+                        pass
+            index.append((keys, icon))
+    return index
+
+
+def _resolve_icon_hint(tokens: set[str], index: list[tuple[set[str], str]]) -> str:
+    tokens = {tk.lower() for tk in tokens if tk}
+    # 1) correspondência exata de chave
+    for keys, icon in index:
+        if keys & tokens:
+            return icon
+    # 2) correspondência por conteúdo (ex.: 'idea' dentro de 'jetbrains-idea-...')
+    for keys, icon in index:
+        for key in keys:
+            if any(tk in key for tk in tokens):
+                return icon
+    return ""
+
+
+def editor_icon(ed: Editor) -> QIcon:
+    """QIcon do editor: ícone real do app (via .desktop) ou fallback genérico."""
+    hint = ed.icon_hint
+    if hint:
+        if os.path.isabs(hint) and os.path.exists(hint):
+            return QIcon(hint)
+        if QIcon.hasThemeIcon(hint):
+            return QIcon.fromTheme(hint)
+    for name in list(ed.icons) + _GENERIC_ICONS:
+        if name and QIcon.hasThemeIcon(name):
+            return QIcon.fromTheme(name)
+    return QIcon.fromTheme(_GENERIC_ICONS[0])
+
+
+def editor_from_path(path_or_cmd: str) -> Editor | None:
+    """Cria um Editor a partir de um comando, caminho de executável ou .desktop."""
+    s = (path_or_cmd or "").strip()
+    if not s:
+        return None
+    if s.endswith(".desktop") and os.path.isfile(s):
+        argv, icon, name = _parse_desktop(s)
+        if not argv:
+            return None
+        name = name or os.path.basename(s)[:-len(".desktop")]
+        return Editor(key=f"custom:{s}", name=name, icons=[], argv=argv,
+                      icon_hint=icon)
+    try:
+        argv = shlex.split(s)
+    except ValueError:
+        argv = s.split()
+    if not argv:
+        return None
+    exe = shutil.which(argv[0]) or argv[0]
+    if os.path.sep in argv[0] and not os.path.exists(argv[0]):
+        return None
+    argv[0] = exe
+    name = os.path.basename(argv[0])
+    index = _scan_desktops()
+    hint = _resolve_icon_hint({name}, index)
+    return Editor(key=f"custom:{s}", name=name, icons=[], argv=argv, icon_hint=hint)
+
+
 def _flatpak_apps() -> set[str]:
     if not shutil.which("flatpak"):
         return set()
@@ -101,6 +226,7 @@ def detect_editors(refresh: bool = False) -> list[Editor]:
     if _cache is not None and not refresh:
         return _cache
     flatpaks = _flatpak_apps()
+    index = _scan_desktops()
     found: list[Editor] = []
     for key, name, icons, cmds, appid in _SPECS:
         argv: list[str] | None = None
@@ -112,7 +238,12 @@ def detect_editors(refresh: bool = False) -> list[Editor]:
         if argv is None and appid and appid in flatpaks:
             argv = ["flatpak", "run", appid]
         if argv is not None:
-            found.append(Editor(key=key, name=name, icons=icons, argv=argv))
+            tokens = {os.path.basename(c) for c in cmds} | {appid, key}
+            if argv[0] not in ("flatpak",):
+                tokens.add(os.path.basename(argv[0]))
+            hint = _resolve_icon_hint(tokens, index)
+            found.append(Editor(key=key, name=name, icons=icons, argv=argv,
+                                 icon_hint=hint))
     _cache = found
     return found
 

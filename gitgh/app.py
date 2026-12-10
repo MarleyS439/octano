@@ -24,8 +24,10 @@ def _detect_initial_repo(argv: list[str]) -> str:
 
 
 def main() -> int:
-    # Integração com o tema do KDE (Breeze) quando disponível.
-    os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
+    # Integração com o tema do KDE (Breeze) apenas quando a sessão é KDE;
+    # em outros ambientes (GNOME, Windows, macOS) deixamos o Qt decidir.
+    if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
+        os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
 
     app = QApplication(sys.argv)
     app.setApplicationName("gitgh-manager")

@@ -127,9 +127,9 @@ _EN: dict[str, str] = {
     "Token:": "Token:", "ghp_… ou github_pat_…": "ghp_… or github_pat_…",
     "Mostrar": "Show",
     "O GitHub CLI (gh) não está instalado.\n"
-    "Instale com: sudo pacman -S github-cli":
+    "Instale a partir de https://cli.github.com":
         "The GitHub CLI (gh) is not installed.\n"
-        "Install it with: sudo pacman -S github-cli",
+        "Install it from https://cli.github.com",
     "Cole um <b>Personal Access Token</b> do GitHub. Ele é enviado ao "
     "<code>gh</code> pela entrada padrão (não aparece em histórico/log).<br>"
     "Crie um em <a href='https://github.com/settings/tokens'>"
@@ -259,6 +259,9 @@ _EN: dict[str, str] = {
     # notificações (dinâmicas, via t)
     "Novo push": "New push", "Workflow iniciado": "Workflow started",
     "recebeu um push.": "received a push.", "concluído": "completed",
+    "Novos commits": "New commits", "Abrir janela": "Open window",
+    "Avisar sobre novos commits (repositórios recentes)":
+        "Notify about new commits (recent repositories)",
     "Notificações desativadas.": "Notifications disabled.",
     "Notificações ativadas: avisaremos sobre pushes nos seus "
     "repositórios e execuções de workflow (verificação a cada {n} min).":
@@ -292,6 +295,26 @@ _EN: dict[str, str] = {
     "Salvando identidade…": "Saving identity…",
     "Lendo configuração…": "Reading configuration…",
     "Ajuda sobre:": "Help about:", "— selecionar —": "— select —",
+    "Abrir no editor": "Open in editor",
+    "Abrir o repositório atual em um editor de código":
+        "Open the current repository in a code editor",
+    "Nenhum editor de código foi encontrado no sistema":
+        "No code editor was found on the system",
+    "Nenhum editor encontrado": "No editor found",
+    "Abrindo no": "Opening in",
+    "Não foi possível abrir o editor": "Could not open the editor",
+    "Outro aplicativo…": "Other application…",
+    "Escolher aplicativo": "Choose application",
+    "ex.: code, subl, /usr/bin/gedit ou um arquivo .desktop":
+        "e.g.: code, subl, /usr/bin/gedit or a .desktop file",
+    "Procurar…": "Browse…",
+    "Comando, executável ou .desktop:": "Command, executable or .desktop:",
+    "Adicionar ao menu (lembrar deste aplicativo)":
+        "Add to the menu (remember this application)",
+    "Selecionar aplicativo": "Select application",
+    "Aplicativos (*.desktop);;Todos os arquivos (*)":
+        "Applications (*.desktop);;All files (*)",
+    "Aplicativo inválido ou não encontrado.": "Invalid or not found application.",
     "<h3>Git + GitHub — Gerenciador</h3>"
     "<p>Aplicativo PySide6 para KDE Plasma: gerenciamento completo de "
     "git e GitHub CLI, com diffs finos, histórico, ramos, terminal "

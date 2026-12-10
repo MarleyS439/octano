@@ -61,32 +61,46 @@ interativo real e registro completo de todos os comandos executados.
 ## Requisitos
 
 - Python ≥ 3.10
-- PySide6 ≥ 6.6 (`pip install PySide6`)
+- PySide6 ≥ 6.6 (instalado automaticamente pelos passos abaixo)
 - `git` no PATH
-- `gh` (opcional, para o painel GitHub) — `sudo pacman -S github-cli`
+- `gh` (opcional, para o painel GitHub) — instale de <https://cli.github.com>
 
-## Como executar
+O idioma segue o do sistema (**português** ou **inglês**); force com
+`GITGH_LANG=pt` ou `GITGH_LANG=en` se quiser.
+
+## Instalação
+
+Instalação completa para o usuário atual (pacote + lançador no menu + ícone),
+sem `sudo`, funciona em qualquer distro Linux:
 
 ```bash
-cd gitgh-manager
+./install.sh        # usa pipx se disponível, senão pip --user
+```
+
+Para remover: `./uninstall.sh`.
+
+### Alternativas
+
+```bash
+# Via pip (cria o comando gitgh-manager)
+pip install --user .
+gitgh-manager
+
+# Ou rodar direto do código-fonte, sem instalar
 python3 run.py                 # abre o repositório do diretório atual, se houver
 python3 run.py /caminho/repo   # ou abra um repositório específico
-# alternativa:
-python3 -m gitgh
+python3 -m gitgh               # equivalente
 ```
 
-Ou instale como comando:
+> Se instalar com `pip --user`/`pipx`, garanta que `~/.local/bin` esteja no
+> `PATH` para usar o comando `gitgh-manager` no terminal.
 
-```bash
-pip install -e .
-gitgh-manager
-```
+## Abrir no editor / IDE
 
-Para instalar o lançador no menu do KDE:
-
-```bash
-cp gitgh-manager.desktop ~/.local/share/applications/
-```
+A barra de ferramentas tem **Abrir no editor**: detecta automaticamente os
+editores instalados (VS Code, Zed, Kate, IntelliJ, PyCharm, Sublime… via PATH
+ou Flatpak), lembra o último usado e inclui **Outro aplicativo…** para escolher
+qualquer app (comando, executável ou arquivo `.desktop`).
 
 ## Atalhos
 
@@ -137,3 +151,7 @@ todos os painéis se mantêm sincronizados automaticamente.
   do aplicativo.
 - O realce de cor dos diffs do git é removido e recolorido pelo aplicativo para
   acompanhar o tema do sistema.
+
+## Licença
+
+Distribuído sob a licença **MIT** — veja o arquivo [LICENSE](LICENSE).

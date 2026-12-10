@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
     QTextBrowser, QVBoxLayout, QWidget,
 )
 
+from ..core.i18n import t
 from ..core.state import AppState
 from .theme import status_color
 
@@ -281,8 +282,8 @@ class GhPanel(QWidget):
         if not self.state.has_repo:
             return
         if not self.state.gh.installed():
-            self._show_unavailable("O GitHub CLI (gh) não está instalado.\n"
-                                   "Instale com: sudo pacman -S github-cli")
+            self._show_unavailable(t("O GitHub CLI (gh) não está instalado.\n"
+                                     "Instale a partir de https://cli.github.com"))
             return
         self._load_prs()
         self._load_issues()

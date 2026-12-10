@@ -1,18 +1,22 @@
 """Janela principal: orquestra os painéis e a barra de estado/ações."""
 from __future__ import annotations
 
+import json
 import os
 from typing import Optional
 
-from PySide6.QtCore import Qt, QEvent, QTimer
+from PySide6.QtCore import Qt, QEvent, QSettings, QTimer
 from PySide6.QtGui import QAction, QKeySequence, QPalette
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMessageBox,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
     QProgressBar, QPushButton, QSystemTrayIcon, QTabWidget, QToolBar,
     QToolButton, QVBoxLayout, QWidget,
 )
 
+from ..core.editors import (
+    Editor, detect_editors, editor_from_path, editor_icon, open_in_editor,
+)
 from ..core.i18n import t, translate_tree
 from ..core.state import AppState
 from .branch_panel import BranchPanel
@@ -114,13 +118,8 @@ class MainWindow(QMainWindow):
 
     def _build_repo_header(self) -> QFrame:
         """Faixa no topo indicando, em destaque, o repositório aberto."""
-        hi = self.palette().color(QPalette.ColorRole.Highlight)
-        rgb = f"{hi.red()}, {hi.green()}, {hi.blue()}"
         self.repo_header = QFrame()
         self.repo_header.setObjectName("repoHeader")
-        self.repo_header.setStyleSheet(
-            f"#repoHeader {{ background: rgba({rgb}, 26); "
-            f"border-bottom: 1px solid rgba({rgb}, 90); }}")
         h = QHBoxLayout(self.repo_header)
         h.setContentsMargins(12, 7, 12, 7)
         h.setSpacing(10)
@@ -131,17 +130,32 @@ class MainWindow(QMainWindow):
         self.repo_title_lbl.setStyleSheet("font-size: 15px; font-weight: bold;")
         h.addWidget(self.repo_title_lbl)
         self.repo_branch_lbl = QLabel("")
-        self.repo_branch_lbl.setStyleSheet(
-            f"color: {hi.name()}; font-weight: bold; padding: 1px 9px; "
-            f"border: 1px solid rgba({rgb}, 120); border-radius: 9px;")
         self.repo_branch_lbl.setVisible(False)
         h.addWidget(self.repo_branch_lbl)
         h.addStretch(1)
         self.repo_path_lbl = QLabel("")
+        h.addWidget(self.repo_path_lbl)
+        self._style_repo_header()
+        return self.repo_header
+
+    def _style_repo_header(self) -> None:
+        """Aplica cores derivadas da paleta atual (robusto a troca de tema)."""
+        pal = self.palette()
+        hi = pal.color(QPalette.ColorRole.Highlight)
+        fg = pal.color(QPalette.ColorRole.WindowText)
+        rgb_hi = f"{hi.red()}, {hi.green()}, {hi.blue()}"
+        rgb_fg = f"{fg.red()}, {fg.green()}, {fg.blue()}"
+        self.repo_header.setStyleSheet(
+            f"#repoHeader {{ background: rgba({rgb_hi}, 26); "
+            f"border-bottom: 1px solid rgba({rgb_hi}, 90); }}")
+        # Chip do branch: texto na cor do texto da janela (sempre contrasta),
+        # com preenchimento e borda discretos do mesmo tom.
+        self.repo_branch_lbl.setStyleSheet(
+            f"color: {fg.name()}; font-weight: 600; padding: 1px 9px; "
+            f"background: rgba({rgb_fg}, 28); "
+            f"border: 1px solid rgba({rgb_fg}, 72); border-radius: 9px;")
         self.repo_path_lbl.setStyleSheet(
             f"color: {status_color('muted').name()}; font-size: 11px;")
-        h.addWidget(self.repo_path_lbl)
-        return self.repo_header
 
     def _build_conflict_banner(self) -> QFrame:
         warn = status_color("warn")
@@ -207,7 +221,145 @@ class MainWindow(QMainWindow):
         act_refresh.setToolTip("Atualizar tudo (F5)")
         act_refresh.triggered.connect(self.state.refresh_requested.emit)
         tb.addAction(act_refresh)
+
+        tb.addSeparator()
+        self._build_editor_button(tb)
         tb.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+
+    # ----------------------------------------------------- abrir no editor
+    def _build_editor_button(self, tb: QToolBar) -> None:
+        """Botão 'Abrir no editor' com menu dos editores/IDEs detectados."""
+        self._editors = detect_editors() + self._load_custom_editors()
+        self.editor_btn = QToolButton()
+        self.editor_btn.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.editor_btn.setIcon(icon("applications-development",
+                                     "accessories-text-editor"))
+        self.editor_btn.setText(t("Abrir no editor"))
+        self.editor_btn.setEnabled(False)
+        self.editor_btn.setToolTip(t("Abrir o repositório atual em um editor de código"))
+        self.editor_btn.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
+        self.editor_menu = QMenu(self.editor_btn)
+        self.editor_btn.setMenu(self.editor_menu)
+        self.editor_btn.clicked.connect(self._editor_main_click)
+        self._populate_editor_menu(self.editor_menu)
+        tb.addWidget(self.editor_btn)
+
+    def _populate_editor_menu(self, menu: QMenu) -> None:
+        menu.clear()
+        for ed in self._editors:
+            a = QAction(editor_icon(ed), ed.name, self)
+            a.triggered.connect(lambda _c=False, e=ed: self._open_in_editor(e))
+            menu.addAction(a)
+        if self._editors:
+            menu.addSeparator()
+        other = QAction(icon("list-add", "application-x-executable"),
+                        t("Outro aplicativo…"), self)
+        other.triggered.connect(self._choose_other_app)
+        menu.addAction(other)
+
+    def _refresh_editor_menus(self) -> None:
+        self._populate_editor_menu(self.editor_menu)
+        if getattr(self, "editor_submenu", None) is not None:
+            self._populate_editor_menu(self.editor_submenu)
+
+    def _preferred_editor(self) -> Optional[Editor]:
+        if not self._editors:
+            return None
+        key = QSettings().value("editor/preferred", "")
+        for ed in self._editors:
+            if ed.key == key:
+                return ed
+        return self._editors[0]
+
+    def _editor_main_click(self) -> None:
+        ed = self._preferred_editor()
+        if ed is not None:
+            self._open_in_editor(ed)
+        else:
+            self._choose_other_app()
+
+    def _open_in_editor(self, ed: Editor) -> None:
+        if not self.state.has_repo:
+            QMessageBox.information(self, t("Sem repositório"), t("Abra um repositório primeiro."))
+            return
+        QSettings().setValue("editor/preferred", ed.key)
+        if open_in_editor(ed, self.state.repo_root):
+            self.state.status_message.emit(f"{t('Abrindo no')} {ed.name}…", 4000)
+        else:
+            QMessageBox.warning(
+                self, t("Abrir no editor"),
+                f"{t('Não foi possível abrir o editor')}: {ed.name}")
+
+    # -- editores personalizados ("Outro aplicativo…") --
+    def _load_custom_editors(self) -> list[Editor]:
+        raw = QSettings().value("editor/custom", "")
+        out: list[Editor] = []
+        if raw:
+            try:
+                for d in json.loads(raw):
+                    out.append(Editor(key=d.get("key", ""), name=d.get("name", ""),
+                                      icons=[], argv=list(d.get("argv", [])),
+                                      icon_hint=d.get("icon_hint", "")))
+            except (ValueError, TypeError):
+                pass
+        return [e for e in out if e.argv]
+
+    def _save_custom_editor(self, ed: Editor) -> None:
+        customs = self._load_custom_editors()
+        if any(c.key == ed.key for c in customs):
+            return
+        customs.append(ed)
+        QSettings().setValue("editor/custom", json.dumps(
+            [{"key": c.key, "name": c.name, "argv": c.argv, "icon_hint": c.icon_hint}
+             for c in customs]))
+
+    def _choose_other_app(self) -> None:
+        if not self._require_repo():
+            return
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("Escolher aplicativo"))
+        dlg.setMinimumWidth(520)
+        form = QFormLayout(dlg)
+        row = QHBoxLayout()
+        line = QLineEdit()
+        line.setPlaceholderText(t("ex.: code, subl, /usr/bin/gedit ou um arquivo .desktop"))
+        browse = QPushButton(t("Procurar…"))
+        row.addWidget(line, 1)
+        row.addWidget(browse)
+        rroww = QWidget()
+        rroww.setLayout(row)
+        form.addRow(t("Comando, executável ou .desktop:"), rroww)
+        remember = QCheckBox(t("Adicionar ao menu (lembrar deste aplicativo)"))
+        remember.setChecked(True)
+        form.addRow("", remember)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Open
+                              | QDialogButtonBox.StandardButton.Cancel)
+        bb.button(QDialogButtonBox.StandardButton.Open).setText(t("Abrir"))
+        form.addRow(bb)
+
+        def pick():
+            path, _f = QFileDialog.getOpenFileName(
+                dlg, t("Selecionar aplicativo"), "/usr/share/applications",
+                t("Aplicativos (*.desktop);;Todos os arquivos (*)"))
+            if path:
+                line.setText(path)
+
+        browse.clicked.connect(pick)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        translate_tree(dlg)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        ed = editor_from_path(line.text())
+        if ed is None:
+            QMessageBox.warning(self, t("Escolher aplicativo"),
+                                t("Aplicativo inválido ou não encontrado."))
+            return
+        if remember.isChecked():
+            self._save_custom_editor(ed)
+            self._editors = detect_editors() + self._load_custom_editors()
+            self._refresh_editor_menus()
+        self._open_in_editor(ed)
 
     def _build_menu(self) -> None:
         bar = self.menuBar()
@@ -228,6 +380,12 @@ class MainWindow(QMainWindow):
         m_repo.addAction(a_browse)
         self.recent_menu = m_repo.addMenu("Recentes")
         self._refill_recent_menu()
+        m_repo.addSeparator()
+        self.editor_submenu = m_repo.addMenu(
+            icon("applications-development", "accessories-text-editor"),
+            "Abrir no editor")
+        self._populate_editor_menu(self.editor_submenu)
+        self.editor_submenu.menuAction().setEnabled(False)
         m_repo.addSeparator()
         a_quit = QAction("Sair", self)
         a_quit.setShortcut(QKeySequence.StandardKey.Quit)
@@ -284,9 +442,16 @@ class MainWindow(QMainWindow):
         self.notif_wf_act.toggled.connect(
             lambda on: setattr(self.notifier, "watch_workflows", on))
         m_notif.addAction(self.notif_wf_act)
+        self.notif_commits_act = QAction(
+            "Avisar sobre novos commits (repositórios recentes)", self)
+        self.notif_commits_act.setCheckable(True)
+        self.notif_commits_act.setChecked(True)
+        self.notif_commits_act.toggled.connect(
+            lambda on: setattr(self.notifier, "watch_commits", on))
+        m_notif.addAction(self.notif_commits_act)
         m_notif.addSeparator()
         a_check = QAction("Verificar agora", self)
-        a_check.triggered.connect(lambda: self.notifier._tick())
+        a_check.triggered.connect(self.notifier.check_now)
         m_notif.addAction(a_check)
 
         m_help = bar.addMenu("A&juda")
@@ -336,7 +501,7 @@ class MainWindow(QMainWindow):
             return
         # Abre fora do sinal 'activated': abrir o repo dispara _refill_recent,
         # que recria o combo — recriá-lo durante o próprio sinal bagunça a seleção.
-        self.recent_combo.setCurrentIndex(0)
+        # Ao concluir, o combo passa a exibir o repositório aberto (não o filtro).
         QTimer.singleShot(0, lambda p=path: self.state.open_repo(p))
 
     def _clone_dialog(self) -> None:
@@ -386,6 +551,10 @@ class MainWindow(QMainWindow):
         self.repo_path_lbl.setText(root)
         self.repo_path_lbl.setToolTip(root)
         self.setWindowTitle(f"{name} — Git + GitHub")
+        if getattr(self, "_editors", None) is not None:
+            self.editor_btn.setEnabled(True)
+            self.editor_submenu.menuAction().setEnabled(True)
+        self._select_current_recent()
         self._update_header()
 
     def _on_repo_invalid(self, path: str) -> None:
@@ -597,7 +766,29 @@ class MainWindow(QMainWindow):
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(tray_icon(), self)
             self.tray.setToolTip(t("Git + GitHub — Gerenciador"))
+            menu = QMenu()
+            act_show = menu.addAction(icon("window", "view-restore"),
+                                      t("Abrir janela"))
+            act_show.triggered.connect(self._show_from_tray)
+            act_check = menu.addAction(icon("view-refresh"), t("Verificar agora"))
+            act_check.triggered.connect(self.notifier.check_now)
+            menu.addSeparator()
+            act_quit = menu.addAction(icon("application-exit", "window-close"),
+                                      t("Sair"))
+            act_quit.triggered.connect(self.close)
+            self.tray.setContextMenu(menu)
+            self._tray_menu = menu
+            self.tray.activated.connect(self._on_tray_activated)
             self.tray.show()
+
+    def _show_from_tray(self) -> None:
+        self.showNormal()
+        self.raise_()
+        self.activateWindow()
+
+    def _on_tray_activated(self, reason) -> None:
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self._show_from_tray()
 
     def _toggle_notifications(self, on: bool) -> None:
         self.notifier.set_enabled(on)
@@ -624,10 +815,21 @@ class MainWindow(QMainWindow):
             if not os.path.isdir(p["path"]):
                 continue
             self.recent_combo.addItem(f"{p['name']}  ({p['path']})", p["path"])
-        self.recent_combo.setCurrentIndex(0)
+        self._select_current_recent()
         self.recent_combo.blockSignals(False)
         if hasattr(self, "recent_menu"):
             self._refill_recent_menu()
+
+    def _select_current_recent(self) -> None:
+        """Deixa o combo exibindo o repositório atual (ou o filtro, se nenhum)."""
+        root = self.state.repo_root if self.state.has_repo else None
+        idx = 0
+        if root:
+            for i in range(self.recent_combo.count()):
+                if self.recent_combo.itemData(i) == root:
+                    idx = i
+                    break
+        self.recent_combo.setCurrentIndex(idx)
 
     def _refill_recent_menu(self) -> None:
         self.recent_menu.clear()
@@ -649,6 +851,7 @@ class MainWindow(QMainWindow):
         if event.type() == QEvent.Type.ApplicationPaletteChange:
             self.status_panel.diff.refresh_palette()
             self.history_panel.diff.refresh_palette()
+            self._style_repo_header()
         super().changeEvent(event)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - API Qt

@@ -14,12 +14,33 @@ avisos sobre o que já existia).
 """
 from __future__ import annotations
 
+import os
+import subprocess
 from typing import Optional
 
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from .i18n import t
 from .state import AppState
+
+_SEP = "\x1f"
+
+
+def _head_commit(path: str) -> Optional[tuple[str, int, str]]:
+    """(hash, data do commit, assunto) do HEAD de ``path``; None se não for repo."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", path, "log", "-1", f"--format=%H{_SEP}%ct{_SEP}%s"],
+            capture_output=True, text=True, timeout=5)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if r.returncode != 0 or not r.stdout.strip():
+        return None
+    try:
+        h, ct, subj = r.stdout.strip().split(_SEP, 2)
+        return h, int(ct), subj
+    except ValueError:
+        return None
 
 
 class Notifier(QObject):
@@ -31,6 +52,7 @@ class Notifier(QObject):
         self.interval_min = 3
         self.watch_pushes = True
         self.watch_workflows = True
+        self.watch_commits = True
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
         self._enabled = False
@@ -39,6 +61,8 @@ class Notifier(QObject):
         self._push_baseline = False
         self._run_status: dict[int, tuple] = {}
         self._run_baseline = False
+        self._head: dict[str, tuple[str, int]] = {}
+        self._head_baseline = False
         self.state.repo_opened.connect(lambda _p: self._reset_runs())
 
     # ------------------------------------------------------------- controle
@@ -50,10 +74,15 @@ class Notifier(QObject):
         if on:
             self._push_baseline = False
             self._run_baseline = False
+            self._head_baseline = False
             self._timer.start(max(1, self.interval_min) * 60 * 1000)
-            self._tick()
+            self._run()
         else:
             self._timer.stop()
+
+    def check_now(self) -> None:
+        """Verificação manual imediata (funciona mesmo com o periódico desligado)."""
+        self._run()
 
     def _reset_runs(self) -> None:
         self._run_status = {}
@@ -61,12 +90,22 @@ class Notifier(QObject):
 
     # ----------------------------------------------------------------- ciclo
     def _tick(self) -> None:
-        if self._busy or not self._enabled or not self.state.gh.installed():
+        if not self._enabled:
+            return
+        self._run()
+
+    def _run(self) -> None:
+        if self._busy:
             return
         self._busy = True
         gh = self.state.gh
-        want_pushes = self.watch_pushes
-        want_runs = self.watch_workflows and bool(self.state.repo_root)
+        gh_ok = gh.installed()
+        want_pushes = self.watch_pushes and gh_ok
+        want_runs = self.watch_workflows and gh_ok and bool(self.state.repo_root)
+        want_commits = self.watch_commits
+        recents = ([p.get("path") for p in self.state.project_store.recent()]
+                   if want_commits else [])
+        current = self.state.repo_root
 
         def work() -> dict:
             data: dict = {}
@@ -74,6 +113,15 @@ class Notifier(QObject):
                 data["repos"] = gh.repo_list(limit=200)
             if want_runs:
                 data["runs"] = gh.run_list(limit=20)
+            if want_commits:
+                heads = {}
+                for path in recents[:20]:
+                    if not path or path == current or not os.path.isdir(path):
+                        continue
+                    info = _head_commit(path)
+                    if info:
+                        heads[path] = (os.path.basename(path), *info)
+                data["heads"] = heads
             return data
 
         self.state.run(work, on_done=self._process,
@@ -88,8 +136,19 @@ class Notifier(QObject):
                 self._process_pushes(data["repos"])
             if "runs" in data:
                 self._process_runs(data["runs"])
+            if "heads" in data:
+                self._process_commits(data["heads"])
         finally:
             self._busy = False
+
+    def _process_commits(self, heads: dict) -> None:
+        for path, (name, h, ct, subj) in (heads or {}).items():
+            if self._head_baseline:
+                old = self._head.get(path)
+                if old and old[0] != h and ct >= old[1]:
+                    self.notify.emit(t("Novos commits"), f"{name}: {subj}")
+        self._head = {path: (h, ct) for path, (name, h, ct, subj) in (heads or {}).items()}
+        self._head_baseline = True
 
     def _process_pushes(self, repos: list) -> None:
         new: dict[str, str] = {}

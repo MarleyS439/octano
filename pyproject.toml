@@ -8,10 +8,33 @@ version = "1.0.0"
 description = "Gerenciador completo de git + GitHub CLI para KDE Plasma (PySide6)"
 readme = "README.md"
 requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "MarleyS439" }]
+keywords = ["git", "github", "gh", "diff", "vcs", "kde", "qt", "pyside6"]
 dependencies = ["PySide6>=6.6"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: X11 Applications :: Qt",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Software Development :: Version Control :: Git",
+]
 
-[project.scripts]
+[project.urls]
+Homepage = "https://github.com/MarleyS439/gitgh-manager"
+Repository = "https://github.com/MarleyS439/gitgh-manager"
+Issues = "https://github.com/MarleyS439/gitgh-manager/issues"
+
+# App gráfico: usa gui-scripts (sem console no Windows); no Linux o comando
+# gitgh-manager também funciona a partir do terminal.
+[project.gui-scripts]
 gitgh-manager = "gitgh.app:main"
 
 [tool.setuptools]
 packages = ["gitgh", "gitgh.core", "gitgh.ui"]
+
+[tool.setuptools.package-data]
+gitgh = ["assets/*.svg"]
