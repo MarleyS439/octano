@@ -30,22 +30,42 @@ def _labels(items) -> str:
     return ", ".join(i.get("name", "") for i in items if isinstance(i, dict))
 
 
+def _ordered_unique(names, first: str = "") -> list[str]:
+    """Lista única preservando a ordem, com ``first`` à frente se informado."""
+    seen: set[str] = set()
+    out: list[str] = []
+    for n in ([first] if first else []) + list(names):
+        n = (n or "").strip()
+        if n and n not in seen:
+            seen.add(n)
+            out.append(n)
+    return out
+
+
 class _CreatePrDialog(QDialog):
-    def __init__(self, default_base: str, default_head: str, parent=None) -> None:
+    def __init__(self, default_base: str, default_head: str,
+                 bases=None, heads=None, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Novo Pull Request")
         self.setMinimumWidth(520)
         form = QFormLayout(self)
         self.title = QLineEdit()
-        self.base = QLineEdit(default_base)
-        self.head = QLineEdit(default_head)
+        # Base e Head são combos (editáveis) com as branches disponíveis.
+        self.base = QComboBox()
+        self.base.setEditable(True)
+        self.base.addItems(_ordered_unique(bases or [], default_base))
+        self.base.setCurrentText(default_base)
+        self.head = QComboBox()
+        self.head.setEditable(True)
+        self.head.addItems(_ordered_unique(heads or [], default_head))
+        self.head.setCurrentText(default_head)
         self.body = QPlainTextEdit()
         self.body.setMinimumHeight(140)
         self.draft = QComboBox()
         self.draft.addItems(["Normal", "Rascunho (draft)"])
         form.addRow("Título:", self.title)
-        form.addRow("Base:", self.base)
-        form.addRow("Head:", self.head)
+        form.addRow("Base (destino):", self.base)
+        form.addRow("Head (origem):", self.head)
         form.addRow("Tipo:", self.draft)
         form.addRow("Descrição:", self.body)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
@@ -58,8 +78,8 @@ class _CreatePrDialog(QDialog):
         return {
             "title": self.title.text().strip(),
             "body": self.body.toPlainText().strip(),
-            "base": self.base.text().strip(),
-            "head": self.head.text().strip(),
+            "base": self.base.currentText().strip(),
+            "head": self.head.currentText().strip(),
             "draft": self.draft.currentIndex() == 1,
         }
 
@@ -482,17 +502,24 @@ class GhPanel(QWidget):
         def prep():
             branch = git.current_branch_name()
             default = git.config_get("init.defaultBranch") or "main"
-            return branch, default
+            local, remote = git.branches()
+            heads = [b.name for b in local]
+            bases = [b.name for b in local]
+            for b in remote:
+                bases.append(b.name.split("/", 1)[1] if "/" in b.name else b.name)
+            return branch, default, heads, bases
 
         def ask(data):
-            branch, default = data
-            if not branch:
+            branch, default, heads, bases = data
+            default_head = branch or (heads[0] if heads else "")
+            if not default_head:
                 QMessageBox.information(
                     self, "Novo PR",
-                    "Você está com o HEAD destacado (fora de uma branch). "
-                    "Faça checkout de uma branch com seus commits para abrir o PR.")
+                    "Não há uma branch de origem com commits para abrir o PR. "
+                    "Crie uma branch e faça seus commits primeiro.")
                 return
-            dlg = _CreatePrDialog(default, branch, self)
+            dlg = _CreatePrDialog(default, default_head, bases=bases, heads=heads,
+                                  parent=self)
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return
             vals = dlg.values()
