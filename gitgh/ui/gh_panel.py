@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import t
 from ..core.state import AppState
-from .theme import status_color
+from .theme import setup_resizable_columns, status_color
 
 
 def _login(obj) -> str:
@@ -133,7 +133,8 @@ class GhPanel(QWidget):
         self.pr_table = QTableWidget(0, 6)
         self.pr_table.setHorizontalHeaderLabels(
             ["#", "Título", "Autor", "base ← head", "Estado", "Revisão"])
-        self._init_table(self.pr_table)
+        self._init_table(self.pr_table, stretch_col=1,
+                         widths=[55, 0, 120, 170, 100, 110])
         self.pr_table.itemSelectionChanged.connect(self._on_pr_select)
         splitter.addWidget(self.pr_table)
 
@@ -184,7 +185,8 @@ class GhPanel(QWidget):
         self.issue_table = QTableWidget(0, 5)
         self.issue_table.setHorizontalHeaderLabels(
             ["#", "Título", "Autor", "Rótulos", "Estado"])
-        self._init_table(self.issue_table)
+        self._init_table(self.issue_table, stretch_col=1,
+                         widths=[55, 0, 120, 180, 100])
         self.issue_table.itemSelectionChanged.connect(self._on_issue_select)
         splitter.addWidget(self.issue_table)
 
@@ -223,7 +225,8 @@ class GhPanel(QWidget):
         self.run_table = QTableWidget(0, 6)
         self.run_table.setHorizontalHeaderLabels(
             ["Estado", "Workflow", "Título", "Branch", "Evento", "Data"])
-        self._init_table(self.run_table)
+        self._init_table(self.run_table, stretch_col=2,
+                         widths=[110, 150, 0, 140, 110, 150])
         self.run_table.itemSelectionChanged.connect(self._on_run_select)
         splitter.addWidget(self.run_table)
 
@@ -270,13 +273,14 @@ class GhPanel(QWidget):
 
     # ------------------------------------------------------------ utilitário
     @staticmethod
-    def _init_table(table: QTableWidget) -> None:
+    def _init_table(table: QTableWidget, stretch_col: int, widths) -> None:
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.verticalHeader().setVisible(False)
-        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
-        table.horizontalHeader().setStretchLastSection(True)
+        # Colunas redimensionáveis pelo usuário (arraste), com a coluna de
+        # conteúdo preenchendo o espaço restante.
+        setup_resizable_columns(table, stretch_col, widths)
 
     def reload(self) -> None:
         if not self.state.has_repo:

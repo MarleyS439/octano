@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 from ..core.runner import CommandResult
 from ..core.state import AppState
-from .theme import mono_font, status_color
+from .theme import mono_font, setup_resizable_columns, status_color
 
 
 class _SortItem(QTableWidgetItem):
@@ -72,12 +72,10 @@ class LogPanel(QWidget):
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.table.verticalHeader().setVisible(False)
         self.table.itemSelectionChanged.connect(self._on_select)
+        # Colunas redimensionáveis (Comando preenche o resto).
+        setup_resizable_columns(self.table, stretch_col=3,
+                                widths=[90, 70, 80, 0, 220])
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
-        hh.setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSortIndicatorShown(True)
         hh.setSectionsClickable(True)
         self.table.setSortingEnabled(True)

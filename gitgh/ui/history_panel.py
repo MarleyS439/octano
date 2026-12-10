@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 from ..core.models import Commit
 from ..core.state import AppState
 from .diff_view import DiffView
-from .theme import icon, status_color
+from .theme import icon, setup_resizable_columns, status_color
 
 
 class HistoryPanel(QWidget):
@@ -69,11 +69,10 @@ class HistoryPanel(QWidget):
         self.table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
         self.table.itemSelectionChanged.connect(self._on_select)
+        # Colunas redimensionáveis (Mensagem preenche o resto).
+        setup_resizable_columns(self.table, stretch_col=1,
+                                widths=[92, 0, 150, 150])
         hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
-        hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         hh.setSortIndicatorShown(True)
         hh.setSectionsClickable(True)
         self.table.setSortingEnabled(True)

@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import t, translate_tree
 from ..core.state import AppState
-from .theme import icon, status_color
+from .theme import icon, setup_resizable_columns, status_color
 
 _ROLE = Qt.ItemDataRole.UserRole
 
@@ -56,11 +56,9 @@ class RepoBrowserDialog(QDialog):
         self.table.verticalHeader().setVisible(False)
         self.table.setSortingEnabled(True)
         self.table.doubleClicked.connect(lambda *_: self._clone())
-        hh = self.table.horizontalHeader()
-        hh.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        hh.setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        hh.setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
+        # Colunas redimensionáveis (Repositório preenche o resto).
+        setup_resizable_columns(self.table, stretch_col=0,
+                                widths=[0, 110, 120, 110])
         self.table.itemSelectionChanged.connect(self._on_select)
         root.addWidget(self.table, 1)
 

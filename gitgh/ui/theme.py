@@ -5,9 +5,30 @@ import os
 from dataclasses import dataclass
 
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPalette
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QHeaderView, QTableWidget
 
 _ASSETS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets")
+
+
+def setup_resizable_columns(table: QTableWidget, stretch_col: int,
+                            widths) -> None:
+    """Deixa todas as colunas da tabela redimensionáveis pelo usuário (arraste).
+
+    A coluna ``stretch_col`` (de conteúdo) preenche o espaço restante, mas
+    todas as bordas continuam arrastáveis — arrastar uma borda vizinha
+    também ajusta a coluna de conteúdo. ``widths`` é a largura inicial de
+    cada coluna (0/None para ignorar; a coluna stretch ignora a largura).
+    """
+    hh = table.horizontalHeader()
+    hh.setStretchLastSection(False)
+    hh.setSectionsMovable(True)  # permite também reordenar as colunas
+    for i in range(table.columnCount()):
+        mode = (QHeaderView.ResizeMode.Stretch if i == stretch_col
+                else QHeaderView.ResizeMode.Interactive)
+        hh.setSectionResizeMode(i, mode)
+    for i, w in enumerate(widths):
+        if w and i != stretch_col:
+            table.setColumnWidth(i, w)
 
 
 def app_icon() -> QIcon:
