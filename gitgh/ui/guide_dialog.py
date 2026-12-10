@@ -47,38 +47,118 @@ lá.</p>
 diretório de trabalho; a aba <b>Histórico</b> mostra os commits.</p>
 """),
 
+        ("config", "Primeiros passos e configuração", """
+<h2>Configurar sua identidade (uma vez por máquina)</h2>
+<p>Todo commit guarda quem foi o autor. Antes do primeiro commit, diga ao git
+quem é você:</p>
+<pre>git config --global user.name "Seu Nome"
+git config --global user.email "voce@exemplo.com"
+git config --global init.defaultBranch main   # nome do branch inicial
+git config --list                             # mostra toda a configuração</pre>
+
+<h2>Começar um repositório</h2>
+<pre>git init                 # cria um repositório novo na pasta atual
+git clone &lt;url&gt;          # baixa um repositório que já existe</pre>
+
+<h2>Ignorar arquivos (.gitignore)</h2>
+<p>No arquivo <code>.gitignore</code> você lista o que o git deve ignorar
+(builds, segredos, caches). Um padrão por linha:</p>
+<pre>*.log
+.env
+__pycache__/
+dist/</pre>
+<p><b>Parar de versionar algo que entrou por engano</b> (mantém no disco):</p>
+<pre>git rm --cached arquivo-secreto</pre>
+<p class="warn">Nunca versione senhas, tokens ou arquivos <code>.env</code>. Se
+já subiu um segredo, troque-o: apagar do histórico não basta.</p>
+<p class="tip">No app, use <b>Repositório → Abrir…</b> ou o seletor de projetos
+para começar a trabalhar numa pasta.</p>
+"""),
+
         ("dia-a-dia", "Comandos do dia a dia", """
 <h2>O essencial</h2>
 <p><b>Ver o que mudou:</b></p>
 <pre>git status        # resumo do que mudou
-git diff          # o que mudou, linha a linha</pre>
+git diff          # o que mudou, linha a linha
+git diff --staged # o que já está preparado (vai no próximo commit)</pre>
 <p><b>Salvar um trabalho (commit):</b></p>
 <pre>git add arquivo.py      # marca um arquivo para o commit
 git add .               # marca tudo que mudou
+git add -p              # escolhe pedaço por pedaço o que entra
 git commit -m "mensagem clara do que fez"</pre>
 <p><b>Enviar e receber do servidor:</b></p>
 <pre>git push          # envia seus commits para o GitHub
 git fetch         # verifica novidades no servidor (sem mesclar)
 git pull          # traz e mescla as novidades</pre>
-<p><b>Ver o histórico:</b></p>
-<pre>git log --oneline --graph   # lista enxuta dos commits</pre>
+<p><b>Olhar o histórico e detalhes:</b></p>
+<pre>git log --oneline --graph   # lista enxuta dos commits
+git show &lt;hash&gt;              # vê um commit específico (mensagem + mudanças)</pre>
 <p class="tip">No app você faz tudo isso pelos botões — os comandos aparecem na
 aba <b>Registro</b> para você aprender o que foi executado.</p>
 """),
 
         ("branches", "Branches (ramos)", """
 <h2>Trabalhando com branches</h2>
-<pre>git branch                 # lista os branches
+<pre>git branch                 # lista os branches locais
+git branch -a              # inclui também os branches remotos
 git switch nome            # troca para um branch existente
 git switch -c novo-nome    # cria e já troca para um branch novo
-git branch -d nome         # apaga um branch já mesclado</pre>
+git branch -m novo-titulo  # renomeia o branch atual
+git branch -d nome         # apaga um branch já mesclado
+git branch -D nome         # força apagar (mesmo sem merge)
+git branch --merged        # lista os já mesclados no branch atual</pre>
 <p><b>Por que usar:</b> cada tarefa (uma correção, uma funcionalidade) em seu
 próprio branch mantém o <code>main</code> estável. Quando termina, você
 <b>mescla</b> (merge) de volta.</p>
 <pre>git switch main
 git merge minha-tarefa     # traz o trabalho de 'minha-tarefa' para 'main'</pre>
+<p><b>Publicar um branch novo</b> no servidor:</p>
+<pre>git push -u origin minha-tarefa   # publica e passa a acompanhá-lo</pre>
 <p class="warn">Se a mesma parte de um arquivo mudou nos dois branches, o merge
 para com um <b>conflito</b> — veja o tópico "Conflitos de merge".</p>
+<p class="tip">No app, troque de branch pelo botão no rodapé e gerencie tudo na
+aba <b>Ramos</b>.</p>
+"""),
+
+        ("tags", "Tags e versões", """
+<h2>Marcar versões</h2>
+<p>Uma <b>tag</b> é um marcador fixo apontando para um commit — geralmente uma
+versão publicada (v1.0.0).</p>
+<pre>git tag                                # lista as tags
+git tag v1.0.0                         # cria uma tag leve no commit atual
+git tag -a v1.0.0 -m "Versão 1.0.0"    # tag anotada (com mensagem, data e autor)
+git show v1.0.0                        # mostra a que commit a tag aponta
+git tag -d v1.0.0                      # apaga uma tag local</pre>
+
+<h2>Publicar tags</h2>
+<pre>git push origin v1.0.0            # envia uma tag específica
+git push --tags                  # envia todas as tags
+git push origin --delete v1.0.0  # apaga a tag no servidor</pre>
+
+<p><b>Com o gh</b>, dá para criar um <i>release</i> a partir da tag:</p>
+<pre>gh release create v1.0.0 --title "Versão 1.0.0" --notes "Novidades…"</pre>
+<p class="tip">No app, as tags aparecem na aba <b>Ramos</b>.</p>
+"""),
+
+        ("inspecionar", "Inspecionar e comparar", """
+<h2>Ver o histórico com detalhe</h2>
+<pre>git log --oneline --graph --all   # mapa de todos os branches
+git log -p arquivo.py             # histórico com as mudanças de um arquivo
+git log --author="Nome"           # commits de um autor
+git log --since="2 weeks ago"     # por período
+git log -S "texto"                # commits que adicionaram/removeram um texto</pre>
+
+<h2>Quem mudou cada linha</h2>
+<pre>git blame arquivo.py          # autor e commit de cada linha
+git show &lt;hash&gt;:arquivo.py    # como o arquivo estava num commit</pre>
+
+<h2>Comparar</h2>
+<pre>git diff                      # trabalho vs. stage
+git diff --staged             # stage vs. último commit
+git diff main..minha-branch   # diferença entre dois branches
+git diff &lt;hashA&gt; &lt;hashB&gt;       # entre dois commits</pre>
+<p class="tip">No app, a aba <b>Histórico</b> lista os commits e mostra o diff ao
+selecionar um deles.</p>
 """),
 
         ("desfazer", "Como desfazer coisas", """
@@ -103,6 +183,12 @@ git commit --amend</pre>
 <p class="warn">O <code>--hard</code> descarta trabalho não commitado. Use com
 cuidado.</p>
 
+<p><b>Apagar arquivos não rastreados</b> (novos, que o git ainda não acompanha):</p>
+<pre>git clean -n      # ensaio: mostra o que seria apagado
+git clean -fd     # apaga de fato arquivos e pastas não rastreados</pre>
+<p class="warn">O <code>clean</code> remove arquivos que nunca entraram no git —
+não há volta pelo reflog.</p>
+
 <p><b>Reverter um commit já publicado</b> (cria um commit que o anula — seguro
 para trabalho compartilhado):</p>
 <pre>git revert &lt;hash-do-commit&gt;</pre>
@@ -111,6 +197,30 @@ para trabalho compartilhado):</p>
 <pre>git reflog        # ache o hash anterior e volte com git reset/checkout</pre>
 <p class="tip">Enquanto não fez <code>push</code>, quase tudo é local e
 reversível.</p>
+"""),
+
+        ("rebase", "Rebase e cherry-pick", """
+<h2>Rebase: reaplicar seus commits sobre uma base nova</h2>
+<p>Deixa o histórico mais linear do que o merge. Útil para atualizar seu branch
+com o <code>main</code> antes de abrir um PR.</p>
+<pre>git switch minha-branch
+git rebase main           # reaplica seus commits a partir do topo do main</pre>
+<p>Se aparecer conflito, resolva os arquivos e então:</p>
+<pre>git add arquivo-resolvido
+git rebase --continue     # segue para o próximo commit
+git rebase --abort        # desiste e volta ao estado anterior</pre>
+
+<h2>Rebase interativo: reorganizar commits</h2>
+<pre>git rebase -i HEAD~3      # mexe nos 3 últimos commits</pre>
+<p>Você pode reordenar, <b>juntar (squash)</b>, reescrever mensagens
+(<b>reword</b>) ou remover commits.</p>
+
+<h2>Cherry-pick: trazer um commit específico</h2>
+<pre>git cherry-pick &lt;hash&gt;    # aplica aquele commit no branch atual</pre>
+
+<p class="warn">Não faça rebase de commits já publicados e compartilhados —
+isso reescreve o histórico e atrapalha quem já baixou. Para trabalho
+compartilhado, prefira <code>merge</code>/<code>revert</code>.</p>
 """),
 
         ("conflitos", "Conflitos de merge", """
@@ -152,10 +262,15 @@ ainda não viraram commit) são descartadas.</p>
 <h2>Preciso trocar de tarefa sem commitar agora</h2>
 <p>O <b>stash</b> guarda temporariamente suas mudanças e deixa o diretório
 limpo:</p>
-<pre>git stash            # guarda as mudanças atuais
-git stash list       # vê o que está guardado
-git stash pop        # devolve as mudanças guardadas (e remove da pilha)
-git stash drop       # descarta um stash</pre>
+<pre>git stash                   # guarda as mudanças atuais
+git stash -u                # inclui também arquivos novos (não rastreados)
+git stash push -m "wip: login"   # guarda com um rótulo
+git stash list              # vê o que está guardado
+git stash show -p stash@{0} # vê o conteúdo de um stash
+git stash apply             # devolve as mudanças (e mantém na pilha)
+git stash pop               # devolve e remove da pilha
+git stash drop stash@{0}    # descarta um stash específico
+git stash branch nome       # cria um branch a partir de um stash</pre>
 <p class="tip">Útil para dar um <code>pull</code> ou trocar de branch no meio de
 um trabalho inacabado.</p>
 """),
@@ -164,13 +279,93 @@ um trabalho inacabado.</p>
 <h2>Conectar com o GitHub</h2>
 <pre>git clone &lt;url&gt;                 # baixa um repositório existente
 git remote -v                     # mostra os remotos configurados
-git push -u origin meu-branch     # publica um branch novo pela 1ª vez</pre>
-<p><b>Com o GitHub CLI (<code>gh</code>), já integrado neste app:</b></p>
-<pre>gh auth login                     # autentica (ou use "Configurar token" no app)
-gh pr create                      # abre um Pull Request
-gh pr status                      # vê o andamento dos seus PRs</pre>
+git remote add origin &lt;url&gt;      # conecta a um repositório remoto
+git remote set-url origin &lt;url&gt;  # troca a URL do remoto
+git fetch --prune                 # busca e limpa branches remotos que sumiram
+git push -u origin meu-branch     # publica um branch novo pela 1ª vez
+git pull --rebase                 # traz e reaplica seus commits por cima</pre>
 <p class="tip">Em <b>Conta → Configurar token do GitHub…</b> você conecta sua
-conta sem usar o terminal.</p>
+conta sem usar o terminal. Para os comandos do GitHub CLI, veja o tópico
+<b>"GitHub pelo terminal (gh)"</b>.</p>
+"""),
+
+        ("gh", "GitHub pelo terminal (gh)", """
+<h2>Autenticação</h2>
+<pre>gh auth login          # conecta sua conta (ou use "Configurar token" no app)
+gh auth status         # mostra quem está autenticado</pre>
+
+<h2>Repositórios</h2>
+<pre>gh repo create nome --public   # cria um repositório novo
+gh repo clone dono/nome        # clona
+gh repo view --web             # abre o repositório no navegador
+gh repo fork                   # cria um fork</pre>
+
+<h2>Pull requests</h2>
+<pre>gh pr create              # abre um PR a partir do branch atual
+gh pr list                # lista os PRs
+gh pr status              # situação dos seus PRs
+gh pr view &lt;n&gt; --web      # abre um PR no navegador
+gh pr checkout &lt;n&gt;        # baixa o branch de um PR
+gh pr diff &lt;n&gt;            # vê o diff do PR
+gh pr merge &lt;n&gt;           # faz o merge do PR</pre>
+
+<h2>Issues</h2>
+<pre>gh issue create
+gh issue list
+gh issue view &lt;n&gt;
+gh issue close &lt;n&gt;</pre>
+
+<h2>GitHub Actions (workflows)</h2>
+<pre>gh run list               # últimas execuções
+gh run view &lt;id&gt;          # detalhes de uma execução
+gh run watch &lt;id&gt;         # acompanha ao vivo
+gh workflow run nome.yml  # dispara um workflow manualmente</pre>
+
+<h2>Releases e gists</h2>
+<pre>gh release create v1.0.0 --notes "Novidades…"
+gh release list
+gh gist create arquivo.txt</pre>
+<p class="tip">No app, as abas <b>Pull requests</b>, <b>Issues</b> e <b>Ações</b>
+usam esses comandos por baixo — os botões fazem o trabalho por você.</p>
+"""),
+
+        ("referencia", "Referência rápida", """
+<h2>Verificar</h2>
+<pre>git status              # o que mudou
+git diff                # mudanças não preparadas
+git diff --staged       # mudanças preparadas
+git log --oneline       # histórico enxuto</pre>
+
+<h2>Salvar</h2>
+<pre>git add &lt;arq&gt; | .        # preparar
+git commit -m "msg"     # commitar
+git commit --amend      # corrigir o último</pre>
+
+<h2>Branches</h2>
+<pre>git switch &lt;nome&gt;        # trocar
+git switch -c &lt;nome&gt;     # criar e trocar
+git merge &lt;nome&gt;         # mesclar em
+git branch -d &lt;nome&gt;     # apagar</pre>
+
+<h2>Sincronizar</h2>
+<pre>git fetch               # buscar (sem mesclar)
+git pull                # buscar e mesclar
+git push                # enviar
+git push -u origin &lt;b&gt;  # publicar branch novo</pre>
+
+<h2>Desfazer</h2>
+<pre>git restore &lt;arq&gt;            # descartar mudanças
+git restore --staged &lt;arq&gt;   # tirar do stage
+git reset --soft HEAD~1      # desfazer commit (mantém mudanças)
+git revert &lt;hash&gt;            # anular commit publicado</pre>
+
+<h2>Guardar e inspecionar</h2>
+<pre>git stash / git stash pop
+git show &lt;hash&gt;
+git blame &lt;arq&gt;
+git tag -a v1.0.0 -m "…"</pre>
+<p class="tip">Precisa de detalhe sobre algum comando? Use o campo de busca à
+esquerda para achar o tópico certo.</p>
 """),
 
         ("glossario", "Glossário", """
@@ -180,12 +375,26 @@ conta sem usar o terminal.</p>
 <li><b>branch</b> — uma linha de trabalho paralela.</li>
 <li><b>HEAD</b> — onde você está agora (normalmente o último commit do branch
 atual).</li>
+<li><b>detached HEAD</b> — quando você está num commit avulso, fora de um
+branch.</li>
 <li><b>stage / index</b> — o que está marcado para o próximo commit.</li>
 <li><b>remoto / origin</b> — a cópia no servidor (GitHub).</li>
+<li><b>upstream / tracking</b> — o branch remoto que o seu branch local
+acompanha.</li>
+<li><b>clone</b> — cópia local completa de um repositório remoto.</li>
+<li><b>fork</b> — sua cópia, no GitHub, de um repositório de outra pessoa.</li>
 <li><b>merge</b> — juntar o trabalho de um branch em outro.</li>
+<li><b>fast-forward</b> — merge sem commit extra, quando basta avançar o
+ponteiro.</li>
 <li><b>rebase</b> — reaplicar seus commits sobre outra base (histórico mais
 linear).</li>
-<li><b>pull</b> — <code>fetch</code> + <code>merge</code>: trazer e juntar.</li>
+<li><b>squash</b> — juntar vários commits em um só.</li>
+<li><b>cherry-pick</b> — copiar um commit específico para o branch atual.</li>
+<li><b>tag</b> — um marcador fixo num commit, geralmente para versões
+(v1.0.0).</li>
+<li><b>pull / PR (pull request)</b> — <code>pull</code> traz e junta; um PR é o
+pedido, no GitHub, para mesclar seu branch.</li>
+<li><b>fetch</b> — baixar novidades do remoto sem mexer no seu trabalho.</li>
 <li><b>conflito</b> — quando o git precisa que você escolha entre duas versões
 da mesma parte do arquivo.</li>
 <li><b>stash</b> — gaveta temporária para mudanças não commitadas.</li>
@@ -218,37 +427,117 @@ it.</p>
 working directory; the <b>History</b> tab shows the commits.</p>
 """),
 
+        ("config", "Getting started & setup", """
+<h2>Set your identity (once per machine)</h2>
+<p>Every commit records who the author was. Before your first commit, tell git
+who you are:</p>
+<pre>git config --global user.name "Your Name"
+git config --global user.email "you@example.com"
+git config --global init.defaultBranch main   # name of the initial branch
+git config --list                             # shows all configuration</pre>
+
+<h2>Start a repository</h2>
+<pre>git init                 # creates a new repository in the current folder
+git clone &lt;url&gt;          # downloads a repository that already exists</pre>
+
+<h2>Ignore files (.gitignore)</h2>
+<p>In the <code>.gitignore</code> file you list what git should ignore (builds,
+secrets, caches). One pattern per line:</p>
+<pre>*.log
+.env
+__pycache__/
+dist/</pre>
+<p><b>Stop tracking something committed by mistake</b> (keeps it on disk):</p>
+<pre>git rm --cached secret-file</pre>
+<p class="warn">Never commit passwords, tokens or <code>.env</code> files. If you
+already pushed a secret, rotate it: deleting it from history is not enough.</p>
+<p class="tip">In the app, use <b>Repository → Open…</b> or the project picker to
+start working on a folder.</p>
+"""),
+
         ("dia-a-dia", "Everyday commands", """
 <h2>The essentials</h2>
 <p><b>See what changed:</b></p>
 <pre>git status        # summary of what changed
-git diff          # what changed, line by line</pre>
+git diff          # what changed, line by line
+git diff --staged # what is already staged (goes in the next commit)</pre>
 <p><b>Save your work (commit):</b></p>
 <pre>git add file.py         # marks a file for the commit
 git add .               # marks everything that changed
+git add -p              # pick hunk by hunk what goes in
 git commit -m "clear message about what you did"</pre>
 <p><b>Send and receive from the server:</b></p>
 <pre>git push          # sends your commits to GitHub
 git fetch         # checks for news on the server (without merging)
 git pull          # brings and merges the news</pre>
-<p><b>See the history:</b></p>
-<pre>git log --oneline --graph   # compact list of commits</pre>
+<p><b>Look at the history and details:</b></p>
+<pre>git log --oneline --graph   # compact list of commits
+git show &lt;hash&gt;              # see a specific commit (message + changes)</pre>
 <p class="tip">In the app you do all this with buttons — the commands show up in
 the <b>Log</b> tab so you learn what was run.</p>
 """),
 
         ("branches", "Branches", """
 <h2>Working with branches</h2>
-<pre>git branch                 # lists branches
+<pre>git branch                 # lists local branches
+git branch -a              # also includes remote branches
 git switch name            # switches to an existing branch
 git switch -c new-name     # creates and switches to a new branch
-git branch -d name         # deletes a branch already merged</pre>
+git branch -m new-title    # renames the current branch
+git branch -d name         # deletes a branch already merged
+git branch -D name         # force-deletes (even if not merged)
+git branch --merged        # lists those already merged into the current one</pre>
 <p><b>Why use them:</b> keeping each task (a fix, a feature) on its own branch
 keeps <code>main</code> stable. When you finish, you <b>merge</b> it back.</p>
 <pre>git switch main
 git merge my-task          # brings the work of 'my-task' into 'main'</pre>
+<p><b>Publish a new branch</b> to the server:</p>
+<pre>git push -u origin my-task   # publishes it and starts tracking it</pre>
 <p class="warn">If the same part of a file changed on both branches, the merge
 stops with a <b>conflict</b> — see the "Merge conflicts" topic.</p>
+<p class="tip">In the app, switch branches with the button in the footer and
+manage everything on the <b>Branches</b> tab.</p>
+"""),
+
+        ("tags", "Tags & releases", """
+<h2>Mark versions</h2>
+<p>A <b>tag</b> is a fixed marker pointing to a commit — usually a published
+version (v1.0.0).</p>
+<pre>git tag                                # lists the tags
+git tag v1.0.0                         # creates a lightweight tag on the current commit
+git tag -a v1.0.0 -m "Version 1.0.0"   # annotated tag (with message, date and author)
+git show v1.0.0                        # shows which commit the tag points to
+git tag -d v1.0.0                      # deletes a local tag</pre>
+
+<h2>Publish tags</h2>
+<pre>git push origin v1.0.0            # sends a specific tag
+git push --tags                  # sends all tags
+git push origin --delete v1.0.0  # deletes the tag on the server</pre>
+
+<p><b>With gh</b>, you can create a release from the tag:</p>
+<pre>gh release create v1.0.0 --title "Version 1.0.0" --notes "What's new…"</pre>
+<p class="tip">In the app, tags show up on the <b>Branches</b> tab.</p>
+"""),
+
+        ("inspecionar", "Inspect & compare", """
+<h2>See the history in detail</h2>
+<pre>git log --oneline --graph --all   # map of all branches
+git log -p file.py                # history with a file's changes
+git log --author="Name"           # commits by an author
+git log --since="2 weeks ago"     # by period
+git log -S "text"                 # commits that added/removed some text</pre>
+
+<h2>Who changed each line</h2>
+<pre>git blame file.py          # author and commit of each line
+git show &lt;hash&gt;:file.py    # how the file looked at a commit</pre>
+
+<h2>Compare</h2>
+<pre>git diff                     # working tree vs. stage
+git diff --staged            # stage vs. last commit
+git diff main..my-branch     # difference between two branches
+git diff &lt;hashA&gt; &lt;hashB&gt;      # between two commits</pre>
+<p class="tip">In the app, the <b>History</b> tab lists the commits and shows the
+diff when you select one.</p>
 """),
 
         ("desfazer", "How to undo things", """
@@ -273,6 +562,12 @@ git commit --amend</pre>
 <p class="warn"><code>--hard</code> discards uncommitted work. Use with
 care.</p>
 
+<p><b>Delete untracked files</b> (new ones git is not tracking yet):</p>
+<pre>git clean -n      # dry run: shows what would be deleted
+git clean -fd     # actually deletes untracked files and folders</pre>
+<p class="warn"><code>clean</code> removes files that never entered git — there
+is no way back through the reflog.</p>
+
 <p><b>Revert an already published commit</b> (creates a commit that cancels it —
 safe for shared work):</p>
 <pre>git revert &lt;commit-hash&gt;</pre>
@@ -281,6 +576,30 @@ safe for shared work):</p>
 <pre>git reflog        # find the previous hash and go back with git reset/checkout</pre>
 <p class="tip">As long as you have not done a <code>push</code>, almost everything
 is local and reversible.</p>
+"""),
+
+        ("rebase", "Rebase & cherry-pick", """
+<h2>Rebase: reapply your commits onto a new base</h2>
+<p>Keeps the history more linear than a merge. Handy to update your branch with
+<code>main</code> before opening a PR.</p>
+<pre>git switch my-branch
+git rebase main           # reapplies your commits on top of main</pre>
+<p>If a conflict shows up, resolve the files and then:</p>
+<pre>git add resolved-file
+git rebase --continue     # moves on to the next commit
+git rebase --abort        # gives up and returns to the previous state</pre>
+
+<h2>Interactive rebase: reorganize commits</h2>
+<pre>git rebase -i HEAD~3      # works on the last 3 commits</pre>
+<p>You can reorder, <b>squash</b> (join), <b>reword</b> messages or remove
+commits.</p>
+
+<h2>Cherry-pick: bring a specific commit</h2>
+<pre>git cherry-pick &lt;hash&gt;    # applies that commit on the current branch</pre>
+
+<p class="warn">Do not rebase commits that are already published and shared —
+it rewrites history and disrupts anyone who already pulled. For shared work,
+prefer <code>merge</code>/<code>revert</code>.</p>
 """),
 
         ("conflitos", "Merge conflicts", """
@@ -322,25 +641,111 @@ committed) are discarded.</p>
 <h2>I need to switch tasks without committing now</h2>
 <p>The <b>stash</b> temporarily shelves your changes and leaves the directory
 clean:</p>
-<pre>git stash            # shelves the current changes
-git stash list       # shows what is shelved
-git stash pop        # brings back the shelved changes (and removes from the stack)
-git stash drop       # discards a stash</pre>
+<pre>git stash                   # shelves the current changes
+git stash -u                # also includes new (untracked) files
+git stash push -m "wip: login"   # shelves with a label
+git stash list              # shows what is shelved
+git stash show -p stash@{0} # shows a stash's contents
+git stash apply             # brings the changes back (and keeps them on the stack)
+git stash pop               # brings them back and removes from the stack
+git stash drop stash@{0}    # discards a specific stash
+git stash branch name       # creates a branch from a stash</pre>
 <p class="tip">Useful for doing a <code>pull</code> or switching branches in the
 middle of unfinished work.</p>
 """),
 
-        ("remoto", "Remote and GitHub", """
+        ("remoto", "Remotes & GitHub", """
 <h2>Connecting with GitHub</h2>
 <pre>git clone &lt;url&gt;                 # downloads an existing repository
 git remote -v                     # shows the configured remotes
-git push -u origin my-branch      # publishes a new branch for the 1st time</pre>
-<p><b>With the GitHub CLI (<code>gh</code>), already integrated in this app:</b></p>
-<pre>gh auth login                     # authenticates (or use "Configure token" in the app)
-gh pr create                      # opens a Pull Request
-gh pr status                      # sees the progress of your PRs</pre>
+git remote add origin &lt;url&gt;      # connects to a remote repository
+git remote set-url origin &lt;url&gt;  # changes the remote's URL
+git fetch --prune                 # fetches and prunes remote branches that are gone
+git push -u origin my-branch      # publishes a new branch for the 1st time
+git pull --rebase                 # brings and reapplies your commits on top</pre>
 <p class="tip">In <b>Account → Configure GitHub token…</b> you connect your
-account without using the terminal.</p>
+account without using the terminal. For the GitHub CLI commands, see the
+<b>"GitHub from the terminal (gh)"</b> topic.</p>
+"""),
+
+        ("gh", "GitHub from the terminal (gh)", """
+<h2>Authentication</h2>
+<pre>gh auth login          # connects your account (or use "Configure token" in the app)
+gh auth status         # shows who is authenticated</pre>
+
+<h2>Repositories</h2>
+<pre>gh repo create name --public   # creates a new repository
+gh repo clone owner/name       # clones
+gh repo view --web             # opens the repository in the browser
+gh repo fork                   # creates a fork</pre>
+
+<h2>Pull requests</h2>
+<pre>gh pr create              # opens a PR from the current branch
+gh pr list                # lists PRs
+gh pr status              # status of your PRs
+gh pr view &lt;n&gt; --web      # opens a PR in the browser
+gh pr checkout &lt;n&gt;        # checks out a PR's branch
+gh pr diff &lt;n&gt;            # sees the PR's diff
+gh pr merge &lt;n&gt;           # merges the PR</pre>
+
+<h2>Issues</h2>
+<pre>gh issue create
+gh issue list
+gh issue view &lt;n&gt;
+gh issue close &lt;n&gt;</pre>
+
+<h2>GitHub Actions (workflows)</h2>
+<pre>gh run list               # latest runs
+gh run view &lt;id&gt;          # details of a run
+gh run watch &lt;id&gt;         # follows it live
+gh workflow run name.yml  # triggers a workflow manually</pre>
+
+<h2>Releases and gists</h2>
+<pre>gh release create v1.0.0 --notes "What's new…"
+gh release list
+gh gist create file.txt</pre>
+<p class="tip">In the app, the <b>Pull requests</b>, <b>Issues</b> and
+<b>Actions</b> tabs use these commands under the hood — the buttons do the work
+for you.</p>
+"""),
+
+        ("referencia", "Quick reference", """
+<h2>Check</h2>
+<pre>git status              # what changed
+git diff                # unstaged changes
+git diff --staged       # staged changes
+git log --oneline       # compact history</pre>
+
+<h2>Save</h2>
+<pre>git add &lt;file&gt; | .       # stage
+git commit -m "msg"     # commit
+git commit --amend      # fix the last one</pre>
+
+<h2>Branches</h2>
+<pre>git switch &lt;name&gt;        # switch
+git switch -c &lt;name&gt;     # create and switch
+git merge &lt;name&gt;         # merge into
+git branch -d &lt;name&gt;     # delete</pre>
+
+<h2>Sync</h2>
+<pre>git fetch               # fetch (without merging)
+git pull                # fetch and merge
+git push                # push
+git push -u origin &lt;b&gt;  # publish a new branch</pre>
+
+<h2>Undo</h2>
+<pre>git restore &lt;file&gt;           # discard changes
+git restore --staged &lt;file&gt;  # unstage
+git reset --soft HEAD~1      # undo commit (keep changes)
+git revert &lt;hash&gt;            # cancel a published commit</pre>
+
+<h2>Shelve and inspect</h2>
+<pre>git stash / git stash pop
+git show &lt;hash&gt;
+git blame &lt;file&gt;
+git tag -a v1.0.0 -m "…"</pre>
+<p class="tip">Need detail on a command? Use the search box on the left to find
+the right topic.</p>
 """),
 
         ("glossario", "Glossary", """
@@ -350,12 +755,25 @@ account without using the terminal.</p>
 <li><b>branch</b> — a parallel line of work.</li>
 <li><b>HEAD</b> — where you are now (usually the last commit of the current
 branch).</li>
+<li><b>detached HEAD</b> — when you are on a loose commit, outside a branch.</li>
 <li><b>stage / index</b> — what is marked for the next commit.</li>
 <li><b>remote / origin</b> — the copy on the server (GitHub).</li>
+<li><b>upstream / tracking</b> — the remote branch your local branch
+follows.</li>
+<li><b>clone</b> — a full local copy of a remote repository.</li>
+<li><b>fork</b> — your own copy, on GitHub, of someone else's repository.</li>
 <li><b>merge</b> — joining the work of one branch into another.</li>
+<li><b>fast-forward</b> — a merge with no extra commit, when it is enough to move
+the pointer forward.</li>
 <li><b>rebase</b> — reapplying your commits onto another base (more linear
 history).</li>
-<li><b>pull</b> — <code>fetch</code> + <code>merge</code>: bring and join.</li>
+<li><b>squash</b> — joining several commits into one.</li>
+<li><b>cherry-pick</b> — copying a specific commit onto the current branch.</li>
+<li><b>tag</b> — a fixed marker on a commit, usually for versions (v1.0.0).</li>
+<li><b>pull / PR (pull request)</b> — <code>pull</code> brings and joins; a PR is
+the request, on GitHub, to merge your branch.</li>
+<li><b>fetch</b> — downloading news from the remote without touching your
+work.</li>
 <li><b>conflict</b> — when git needs you to choose between two versions of the
 same part of the file.</li>
 <li><b>stash</b> — a temporary drawer for uncommitted changes.</li>
