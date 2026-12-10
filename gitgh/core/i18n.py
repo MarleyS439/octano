@@ -38,7 +38,6 @@ def t(text: str) -> str:
 # ---------------------------------------------------------------- catálogo
 _EN: dict[str, str] = {
     # app / janela
-    "Git + GitHub — Gerenciador": "Git + GitHub — Manager",
     "Nenhum repositório aberto": "No repository open",
     # abas
     "Visão geral": "Overview", "Alterações": "Changes", "Histórico": "History",
@@ -315,11 +314,11 @@ _EN: dict[str, str] = {
     "Aplicativos (*.desktop);;Todos os arquivos (*)":
         "Applications (*.desktop);;All files (*)",
     "Aplicativo inválido ou não encontrado.": "Invalid or not found application.",
-    "<h3>Git + GitHub — Gerenciador</h3>"
+    "<h3>Octano</h3>"
     "<p>Aplicativo PySide6 para KDE Plasma: gerenciamento completo de "
     "git e GitHub CLI, com diffs finos, histórico, ramos, terminal "
     "interativo e registro de comandos.</p>":
-        "<h3>Git + GitHub — Manager</h3>"
+        "<h3>Octano</h3>"
         "<p>PySide6 application for KDE Plasma: full management of "
         "git and the GitHub CLI, with fine-grained diffs, history, branches, "
         "an interactive terminal and a command log.</p>",

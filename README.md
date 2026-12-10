@@ -1,4 +1,4 @@
-# Gerenciador Git + GitHub (KDE Plasma / PySide6)
+# Octano — Gerenciador Git + GitHub (KDE Plasma / PySide6)
 
 Aplicativo de desktop robusto para gerenciar **git** e o **GitHub CLI (`gh`)**,
 construído em PySide6 e integrado ao tema Breeze do KDE Plasma (claro/escuro
@@ -82,9 +82,9 @@ Para remover: `./uninstall.sh`.
 ### Alternativas
 
 ```bash
-# Via pip (cria o comando gitgh-manager)
+# Via pip (cria o comando octano)
 pip install --user .
-gitgh-manager
+octano
 
 # Ou rodar direto do código-fonte, sem instalar
 python3 run.py                 # abre o repositório do diretório atual, se houver
@@ -93,7 +93,7 @@ python3 -m gitgh               # equivalente
 ```
 
 > Se instalar com `pip --user`/`pipx`, garanta que `~/.local/bin` esteja no
-> `PATH` para usar o comando `gitgh-manager` no terminal.
+> `PATH` para usar o comando `octano` no terminal.
 
 ## Abrir no editor / IDE
 

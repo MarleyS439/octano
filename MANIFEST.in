@@ -1,6 +1,6 @@
 include LICENSE
 include README.md
 include requirements.txt
-include gitgh-manager.desktop
+include octano.desktop
 include install.sh uninstall.sh
 recursive-include gitgh/assets *.svg

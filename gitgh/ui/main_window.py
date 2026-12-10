@@ -76,7 +76,7 @@ class MainWindow(QMainWindow):
     def __init__(self, state: AppState) -> None:
         super().__init__()
         self.state = state
-        self.setWindowTitle("Git + GitHub — Gerenciador")
+        self.setWindowTitle("Octano")
         self.setWindowIcon(app_icon())
         self.resize(1360, 860)
         self._build_panels()
@@ -560,7 +560,7 @@ class MainWindow(QMainWindow):
         self.repo_title_lbl.setToolTip(root)
         self.repo_path_lbl.setText(root)
         self.repo_path_lbl.setToolTip(root)
-        self.setWindowTitle(f"{name} — Git + GitHub")
+        self.setWindowTitle(f"{name} — Octano")
         if getattr(self, "_editors", None) is not None:
             self.editor_btn.setEnabled(True)
             self.editor_submenu.menuAction().setEnabled(True)
@@ -726,7 +726,7 @@ class MainWindow(QMainWindow):
     def _about(self) -> None:
         QMessageBox.about(
             self, t("Sobre"),
-            t("<h3>Git + GitHub — Gerenciador</h3>"
+            t("<h3>Octano</h3>"
               "<p>Aplicativo PySide6 para KDE Plasma: gerenciamento completo de "
               "git e GitHub CLI, com diffs finos, histórico, ramos, terminal "
               "interativo e registro de comandos.</p>"))
@@ -775,7 +775,7 @@ class MainWindow(QMainWindow):
         self.tray = None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(tray_icon(), self)
-            self.tray.setToolTip(t("Git + GitHub — Gerenciador"))
+            self.tray.setToolTip("Octano")
             menu = QMenu()
             act_show = menu.addAction(icon("window", "view-restore"),
                                       t("Abrir janela"))

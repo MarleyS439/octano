@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Instala o gitgh-manager para o usuário atual (sem sudo) em qualquer distro:
+# Instala o Octano para o usuário atual (sem sudo) em qualquer distro:
 # - instala o pacote Python (pipx se houver, senão pip --user);
 # - registra o lançador no menu e o ícone do aplicativo.
 set -euo pipefail
@@ -17,15 +17,15 @@ fi
 
 echo ">> Instalando lançador e ícone…"
 mkdir -p "$apps" "$icons"
-install -m644 "$here/gitgh-manager.desktop" "$apps/gitgh-manager.desktop"
-install -m644 "$here/gitgh/assets/app-icon.svg" "$icons/gitgh-manager.svg"
+install -m644 "$here/octano.desktop" "$apps/octano.desktop"
+install -m644 "$here/gitgh/assets/app-icon.svg" "$icons/octano.svg"
 
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" || true
 command -v gtk-update-icon-cache   >/dev/null 2>&1 && \
     gtk-update-icon-cache -qtf "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" 2>/dev/null || true
 
 echo
-echo "Pronto! Execute com 'gitgh-manager' ou pelo menu de aplicativos."
+echo "Pronto! Execute com 'octano' ou pelo menu de aplicativos."
 case ":$PATH:" in
     *":$HOME/.local/bin:"*) ;;
     *) echo "Obs.: adicione \$HOME/.local/bin ao PATH para usar o comando no terminal." ;;

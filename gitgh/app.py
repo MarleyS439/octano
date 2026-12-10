@@ -8,7 +8,7 @@ import sys
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QApplication
 
-from .core.i18n import t, translate_tree
+from .core.i18n import translate_tree
 from .core.state import AppState
 from .ui.main_window import MainWindow
 from .ui.theme import app_icon
@@ -30,10 +30,12 @@ def main() -> int:
         os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
 
     app = QApplication(sys.argv)
+    # Nome interno/dados mantidos (preserva recentes e configurações);
+    # a marca visível é "Octano".
     app.setApplicationName("gitgh-manager")
-    app.setApplicationDisplayName(t("Git + GitHub — Gerenciador"))
+    app.setApplicationDisplayName("Octano")
     app.setOrganizationName("gitgh")
-    app.setDesktopFileName("gitgh-manager")
+    app.setDesktopFileName("octano")
     app.setWindowIcon(app_icon())
 
     state = AppState()

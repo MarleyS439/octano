@@ -3,9 +3,9 @@ requires = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "gitgh-manager"
+name = "octano"
 version = "1.0.0"
-description = "Gerenciador completo de git + GitHub CLI para KDE Plasma (PySide6)"
+description = "Octano — gerenciador completo de git + GitHub CLI para KDE Plasma (PySide6)"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
@@ -24,14 +24,14 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MarleyS439/gitgh-manager"
-Repository = "https://github.com/MarleyS439/gitgh-manager"
-Issues = "https://github.com/MarleyS439/gitgh-manager/issues"
+Homepage = "https://github.com/MarleyS439/octano"
+Repository = "https://github.com/MarleyS439/octano"
+Issues = "https://github.com/MarleyS439/octano/issues"
 
 # App gráfico: usa gui-scripts (sem console no Windows); no Linux o comando
-# gitgh-manager também funciona a partir do terminal.
+# octano também funciona a partir do terminal.
 [project.gui-scripts]
-gitgh-manager = "gitgh.app:main"
+octano = "gitgh.app:main"
 
 [tool.setuptools]
 packages = ["gitgh", "gitgh.core", "gitgh.ui"]

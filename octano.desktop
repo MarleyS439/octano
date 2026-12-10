@@ -1,13 +1,13 @@
 [Desktop Entry]
 Type=Application
-Name=Git + GitHub Manager
-Name[pt_BR]=Gerenciador Git + GitHub
+Name=Octano
+Name[pt_BR]=Octano
 Comment=Gerenciamento completo de git e GitHub CLI
 Comment[pt_BR]=Gerenciamento completo de git e GitHub CLI
-Exec=gitgh-manager %f
-Icon=gitgh-manager
+Exec=octano %f
+Icon=octano
 Terminal=false
 Categories=Development;RevisionControl;Qt;
-Keywords=git;github;gh;diff;vcs;
+Keywords=git;github;gh;diff;vcs;octano;
 StartupNotify=true
-StartupWMClass=gitgh-manager
+StartupWMClass=octano
