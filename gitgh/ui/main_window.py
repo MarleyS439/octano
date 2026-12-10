@@ -34,6 +34,16 @@ from .theme import app_icon, icon, status_color, tray_icon
 from .token_dialog import TokenDialog
 
 
+def _tilde_path(path: str) -> str:
+    """Abrevia o diretório home como ``~`` (omite o nome do usuário)."""
+    home = os.path.expanduser("~")
+    if path == home:
+        return "~"
+    if path.startswith(home + os.sep):
+        return "~" + path[len(home):]
+    return path
+
+
 class _CloneDialog(QDialog):
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -814,7 +824,7 @@ class MainWindow(QMainWindow):
         for p in self.state.project_store.recent():
             if not os.path.isdir(p["path"]):
                 continue
-            self.recent_combo.addItem(f"{p['name']}  ({p['path']})", p["path"])
+            self.recent_combo.addItem(f"{p['name']}  ({_tilde_path(p['path'])})", p["path"])
         self._select_current_recent()
         self.recent_combo.blockSignals(False)
         if hasattr(self, "recent_menu"):
@@ -842,7 +852,8 @@ class MainWindow(QMainWindow):
         for p in recents:
             if not os.path.isdir(p["path"]):
                 continue
-            a = QAction(p["path"], self)
+            a = QAction(_tilde_path(p["path"]), self)
+            a.setToolTip(p["path"])
             a.triggered.connect(lambda _c=False, path=p["path"]: self.state.open_repo(path))
             self.recent_menu.addAction(a)
 
