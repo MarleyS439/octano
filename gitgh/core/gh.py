@@ -1,0 +1,200 @@
+"""Camada de abstração sobre o GitHub CLI (``gh``).
+
+Falhas são toleradas com elegância: quando o ``gh`` não está instalado ou não
+há autenticação, os métodos devolvem listas vazias / dicionários com a chave
+``error`` em vez de lançar, para que a interface permaneça utilizável.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from typing import Any, Optional, Sequence
+
+from .runner import CommandResult, CommandRunner
+
+
+class Gh:
+    def __init__(self, runner: CommandRunner, cwd: str = "") -> None:
+        self.runner = runner
+        self.cwd = cwd
+
+    # ------------------------------------------------------------------ util
+    def installed(self) -> bool:
+        return shutil.which("gh") is not None
+
+    def _run(self, args: Sequence[str], timeout: float = 120.0,
+             check: bool = False) -> CommandResult:
+        return self.runner.run(["gh", *args], cwd=self.cwd, timeout=timeout, check=check)
+
+    def _json(self, args: Sequence[str]) -> Any:
+        res = self._run(args)
+        if not res.ok:
+            raise RuntimeError(res.stderr.strip() or res.error or "falha no gh")
+        try:
+            return json.loads(res.stdout or "null")
+        except json.JSONDecodeError as exc:
+            raise RuntimeError(f"resposta JSON inválida do gh: {exc}") from exc
+
+    # ---------------------------------------------------------------- estado
+    def version(self) -> str:
+        res = self._run(["--version"])
+        return res.stdout.splitlines()[0] if res.ok and res.stdout else "indisponível"
+
+    def auth_status(self) -> str:
+        res = self._run(["auth", "status"])
+        return res.output or "Sem informação de autenticação."
+
+    def is_authenticated(self) -> bool:
+        return self._run(["auth", "status"]).ok
+
+    def repo_view(self) -> dict:
+        try:
+            return self._json(["repo", "view", "--json",
+                               "name,owner,description,url,defaultBranchRef,"
+                               "isPrivate,isFork,stargazerCount,forkCount,visibility"])
+        except RuntimeError as exc:
+            return {"error": str(exc)}
+
+    def repo_list(self, limit: int = 100) -> list[dict]:
+        """Repositórios do usuário autenticado (independe do diretório atual)."""
+        try:
+            return self._json(["repo", "list", "--limit", str(limit), "--json",
+                               "name,nameWithOwner,description,url,sshUrl,isPrivate,"
+                               "isFork,isArchived,pushedAt,updatedAt,primaryLanguage"]) or []
+        except RuntimeError:
+            return []
+
+    def repo_clone(self, name_with_owner: str, dest: str) -> CommandResult:
+        """Clona um repo do GitHub para ``dest`` (usa a autenticação do gh)."""
+        return self.runner.run(["gh", "repo", "clone", name_with_owner, dest],
+                               cwd=None, timeout=600, check=True)
+
+    # ----------------------------------------------------------- pull requests
+    PR_FIELDS = ("number,title,author,headRefName,baseRefName,state,isDraft,"
+                 "url,updatedAt,mergeable,reviewDecision,labels")
+
+    def pr_list(self, state: str = "open", limit: int = 50) -> list[dict]:
+        try:
+            return self._json(["pr", "list", "--state", state, "--limit", str(limit),
+                               "--json", self.PR_FIELDS]) or []
+        except RuntimeError:
+            return []
+
+    def pr_view(self, number: int) -> dict:
+        try:
+            return self._json(["pr", "view", str(number), "--json",
+                               self.PR_FIELDS + ",body,commits,additions,deletions,"
+                               "changedFiles,createdAt,statusCheckRollup"])
+        except RuntimeError as exc:
+            return {"error": str(exc)}
+
+    def pr_diff(self, number: int) -> str:
+        return self._run(["pr", "diff", str(number)]).stdout
+
+    def pr_checkout(self, number: int) -> CommandResult:
+        return self._run(["pr", "checkout", str(number)], check=True, timeout=300)
+
+    def pr_create(self, title: str, body: str, base: str = "", head: str = "",
+                  draft: bool = False, fill: bool = False) -> CommandResult:
+        args = ["pr", "create", "--title", title, "--body", body]
+        if base:
+            args += ["--base", base]
+        if head:
+            args += ["--head", head]
+        if draft:
+            args.append("--draft")
+        if fill:
+            args.append("--fill")
+        return self._run(args, check=True, timeout=300)
+
+    def pr_merge(self, number: int, method: str = "merge",
+                 delete_branch: bool = False) -> CommandResult:
+        args = ["pr", "merge", str(number), f"--{method}"]
+        if delete_branch:
+            args.append("--delete-branch")
+        return self._run(args, check=True, timeout=300)
+
+    def pr_close(self, number: int) -> CommandResult:
+        return self._run(["pr", "close", str(number)], check=True)
+
+    def pr_reopen(self, number: int) -> CommandResult:
+        return self._run(["pr", "reopen", str(number)], check=True)
+
+    def pr_ready(self, number: int) -> CommandResult:
+        return self._run(["pr", "ready", str(number)], check=True)
+
+    # ----------------------------------------------------------------- issues
+    ISSUE_FIELDS = "number,title,author,state,url,updatedAt,labels,assignees,comments"
+
+    def issue_list(self, state: str = "open", limit: int = 50) -> list[dict]:
+        try:
+            return self._json(["issue", "list", "--state", state, "--limit", str(limit),
+                               "--json", self.ISSUE_FIELDS]) or []
+        except RuntimeError:
+            return []
+
+    def issue_view(self, number: int) -> dict:
+        try:
+            return self._json(["issue", "view", str(number), "--json",
+                               self.ISSUE_FIELDS + ",body,createdAt"])
+        except RuntimeError as exc:
+            return {"error": str(exc)}
+
+    def issue_create(self, title: str, body: str, labels: str = "") -> CommandResult:
+        args = ["issue", "create", "--title", title, "--body", body]
+        if labels:
+            args += ["--label", labels]
+        return self._run(args, check=True, timeout=300)
+
+    def issue_close(self, number: int) -> CommandResult:
+        return self._run(["issue", "close", str(number)], check=True)
+
+    def issue_reopen(self, number: int) -> CommandResult:
+        return self._run(["issue", "reopen", str(number)], check=True)
+
+    # ---------------------------------------------------------- workflow runs
+    def run_list(self, limit: int = 30) -> list[dict]:
+        try:
+            return self._json(["run", "list", "--limit", str(limit), "--json",
+                               "databaseId,name,displayTitle,status,conclusion,"
+                               "headBranch,event,createdAt,url,workflowName"]) or []
+        except RuntimeError:
+            return []
+
+    def run_view_log(self, run_id: int) -> str:
+        return self._run(["run", "view", str(run_id), "--log"], timeout=300).stdout
+
+    def run_view(self, run_id: int) -> str:
+        return self._run(["run", "view", str(run_id)], timeout=120).output
+
+    def run_rerun(self, run_id: int, failed_only: bool = False) -> CommandResult:
+        args = ["run", "rerun", str(run_id)]
+        if failed_only:
+            args.append("--failed")
+        return self._run(args, check=True)
+
+    def run_cancel(self, run_id: int) -> CommandResult:
+        return self._run(["run", "cancel", str(run_id)], check=True)
+
+    # ------------------------------------------------------------- auth/token
+    def auth_login_token(self, token: str, host: str = "github.com") -> CommandResult:
+        """Autentica o gh com um token lido via stdin (não fica no histórico)."""
+        return self.runner.run(
+            ["gh", "auth", "login", "--hostname", host, "--with-token"],
+            cwd=self.cwd or None, input_text=token.strip() + "\n", check=True, timeout=120)
+
+    def auth_setup_git(self, host: str = "github.com") -> CommandResult:
+        """Configura o git para usar o gh como credential helper."""
+        return self.runner.run(["gh", "auth", "setup-git", "--hostname", host],
+                               cwd=self.cwd or None, check=True, timeout=60)
+
+    def auth_logout(self, host: str = "github.com") -> CommandResult:
+        return self._run(["auth", "logout", "--hostname", host], check=True)
+
+    def auth_token(self, host: str = "github.com") -> str:
+        res = self._run(["auth", "token", "--hostname", host])
+        return res.stdout.strip() if res.ok else ""
+
+    def browse(self, target: str = "") -> CommandResult:
+        args = ["browse", "--no-browser"] if not target else ["browse", target, "--no-browser"]
+        return self._run(args)

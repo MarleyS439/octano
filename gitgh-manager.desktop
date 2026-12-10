@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Git + GitHub Manager
+Name[pt_BR]=Gerenciador Git + GitHub
+Comment=Gerenciamento completo de git e GitHub CLI
+Comment[pt_BR]=Gerenciamento completo de git e GitHub CLI
+Exec=gitgh-manager %f
+Icon=git
+Terminal=false
+Categories=Development;RevisionControl;Qt;
+Keywords=git;github;gh;diff;vcs;
+StartupNotify=true

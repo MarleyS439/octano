@@ -1,0 +1,647 @@
+"""Painel GitHub: pull requests, issues, execuções de workflow e repositório."""
+from __future__ import annotations
+
+import html
+from typing import Optional
+
+from PySide6.QtCore import Qt, QUrl
+from PySide6.QtGui import QBrush, QDesktopServices
+from PySide6.QtWidgets import (
+    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
+    QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
+    QTextBrowser, QVBoxLayout, QWidget,
+)
+
+from ..core.state import AppState
+from .theme import status_color
+
+
+def _login(obj) -> str:
+    if isinstance(obj, dict):
+        return obj.get("login") or obj.get("name") or ""
+    return str(obj or "")
+
+
+def _labels(items) -> str:
+    if not items:
+        return ""
+    return ", ".join(i.get("name", "") for i in items if isinstance(i, dict))
+
+
+class _CreatePrDialog(QDialog):
+    def __init__(self, default_base: str, default_head: str, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Novo Pull Request")
+        self.setMinimumWidth(520)
+        form = QFormLayout(self)
+        self.title = QLineEdit()
+        self.base = QLineEdit(default_base)
+        self.head = QLineEdit(default_head)
+        self.body = QPlainTextEdit()
+        self.body.setMinimumHeight(140)
+        self.draft = QComboBox()
+        self.draft.addItems(["Normal", "Rascunho (draft)"])
+        form.addRow("Título:", self.title)
+        form.addRow("Base:", self.base)
+        form.addRow("Head:", self.head)
+        form.addRow("Tipo:", self.draft)
+        form.addRow("Descrição:", self.body)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def values(self) -> dict:
+        return {
+            "title": self.title.text().strip(),
+            "body": self.body.toPlainText().strip(),
+            "base": self.base.text().strip(),
+            "head": self.head.text().strip(),
+            "draft": self.draft.currentIndex() == 1,
+        }
+
+
+class _CreateIssueDialog(QDialog):
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Nova Issue")
+        self.setMinimumWidth(520)
+        form = QFormLayout(self)
+        self.title = QLineEdit()
+        self.labels = QLineEdit()
+        self.labels.setPlaceholderText("rótulos separados por vírgula (opcional)")
+        self.body = QPlainTextEdit()
+        self.body.setMinimumHeight(140)
+        form.addRow("Título:", self.title)
+        form.addRow("Rótulos:", self.labels)
+        form.addRow("Descrição:", self.body)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                                   | QDialogButtonBox.StandardButton.Cancel)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        form.addRow(buttons)
+
+    def values(self) -> dict:
+        return {
+            "title": self.title.text().strip(),
+            "body": self.body.toPlainText().strip(),
+            "labels": self.labels.text().strip(),
+        }
+
+
+class GhPanel(QWidget):
+    def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
+        super().__init__(parent)
+        self.state = state
+        self._build()
+        self.state.repo_opened.connect(lambda _p: self.reload())
+        self.state.refresh_requested.connect(self.reload)
+
+    def _build(self) -> None:
+        root = QVBoxLayout(self)
+        root.setContentsMargins(0, 0, 0, 0)
+        self.tabs = QTabWidget()
+        root.addWidget(self.tabs)
+        self.tabs.addTab(self._build_pr_tab(), "Pull Requests")
+        self.tabs.addTab(self._build_issue_tab(), "Issues")
+        self.tabs.addTab(self._build_runs_tab(), "Workflows")
+        self.tabs.addTab(self._build_repo_tab(), "Repositório")
+
+    # --------------------------------------------------------------- PR tab
+    def _build_pr_tab(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        bar = QHBoxLayout()
+        self.pr_state = QComboBox()
+        self.pr_state.addItems(["open", "closed", "merged", "all"])
+        self.pr_state.currentIndexChanged.connect(self._load_prs)
+        bar.addWidget(QLabel("Estado:"))
+        bar.addWidget(self.pr_state)
+        bar.addStretch(1)
+        self.pr_new = QPushButton("Novo PR…")
+        self.pr_new.clicked.connect(self._create_pr)
+        self.pr_refresh = QPushButton("Atualizar")
+        self.pr_refresh.clicked.connect(self._load_prs)
+        bar.addWidget(self.pr_new)
+        bar.addWidget(self.pr_refresh)
+        v.addLayout(bar)
+
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        self.pr_table = QTableWidget(0, 6)
+        self.pr_table.setHorizontalHeaderLabels(
+            ["#", "Título", "Autor", "base ← head", "Estado", "Revisão"])
+        self._init_table(self.pr_table)
+        self.pr_table.itemSelectionChanged.connect(self._on_pr_select)
+        splitter.addWidget(self.pr_table)
+
+        detail = QWidget()
+        dv = QVBoxLayout(detail)
+        dv.setContentsMargins(0, 0, 0, 0)
+        self.pr_detail = QTextBrowser()
+        self.pr_detail.setOpenExternalLinks(True)
+        dv.addWidget(self.pr_detail)
+        actions = QHBoxLayout()
+        self.pr_checkout_btn = QPushButton("Checkout")
+        self.pr_checkout_btn.clicked.connect(self._pr_checkout)
+        self.pr_merge_btn = QPushButton("Merge…")
+        self.pr_merge_btn.clicked.connect(self._pr_merge)
+        self.pr_close_btn = QPushButton("Fechar")
+        self.pr_close_btn.clicked.connect(self._pr_close)
+        self.pr_web_btn = QPushButton("Abrir no navegador")
+        self.pr_web_btn.clicked.connect(self._pr_web)
+        for b in (self.pr_checkout_btn, self.pr_merge_btn, self.pr_close_btn, self.pr_web_btn):
+            actions.addWidget(b)
+        actions.addStretch(1)
+        dv.addLayout(actions)
+        splitter.addWidget(detail)
+        splitter.setSizes([280, 320])
+        v.addWidget(splitter, 1)
+        return w
+
+    # ------------------------------------------------------------ Issue tab
+    def _build_issue_tab(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        bar = QHBoxLayout()
+        self.issue_state = QComboBox()
+        self.issue_state.addItems(["open", "closed", "all"])
+        self.issue_state.currentIndexChanged.connect(self._load_issues)
+        bar.addWidget(QLabel("Estado:"))
+        bar.addWidget(self.issue_state)
+        bar.addStretch(1)
+        self.issue_new = QPushButton("Nova issue…")
+        self.issue_new.clicked.connect(self._create_issue)
+        self.issue_refresh = QPushButton("Atualizar")
+        self.issue_refresh.clicked.connect(self._load_issues)
+        bar.addWidget(self.issue_new)
+        bar.addWidget(self.issue_refresh)
+        v.addLayout(bar)
+
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        self.issue_table = QTableWidget(0, 5)
+        self.issue_table.setHorizontalHeaderLabels(
+            ["#", "Título", "Autor", "Rótulos", "Estado"])
+        self._init_table(self.issue_table)
+        self.issue_table.itemSelectionChanged.connect(self._on_issue_select)
+        splitter.addWidget(self.issue_table)
+
+        detail = QWidget()
+        dv = QVBoxLayout(detail)
+        dv.setContentsMargins(0, 0, 0, 0)
+        self.issue_detail = QTextBrowser()
+        self.issue_detail.setOpenExternalLinks(True)
+        dv.addWidget(self.issue_detail)
+        actions = QHBoxLayout()
+        self.issue_close_btn = QPushButton("Fechar/Reabrir")
+        self.issue_close_btn.clicked.connect(self._issue_toggle)
+        self.issue_web_btn = QPushButton("Abrir no navegador")
+        self.issue_web_btn.clicked.connect(self._issue_web)
+        actions.addWidget(self.issue_close_btn)
+        actions.addWidget(self.issue_web_btn)
+        actions.addStretch(1)
+        dv.addLayout(actions)
+        splitter.addWidget(detail)
+        splitter.setSizes([280, 320])
+        v.addWidget(splitter, 1)
+        return w
+
+    # ------------------------------------------------------------- Runs tab
+    def _build_runs_tab(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        self.run_refresh = QPushButton("Atualizar")
+        self.run_refresh.clicked.connect(self._load_runs)
+        bar.addWidget(self.run_refresh)
+        v.addLayout(bar)
+
+        splitter = QSplitter(Qt.Orientation.Vertical)
+        self.run_table = QTableWidget(0, 6)
+        self.run_table.setHorizontalHeaderLabels(
+            ["Estado", "Workflow", "Título", "Branch", "Evento", "Data"])
+        self._init_table(self.run_table)
+        self.run_table.itemSelectionChanged.connect(self._on_run_select)
+        splitter.addWidget(self.run_table)
+
+        detail = QWidget()
+        dv = QVBoxLayout(detail)
+        dv.setContentsMargins(0, 0, 0, 0)
+        self.run_detail = QPlainTextEdit()
+        self.run_detail.setReadOnly(True)
+        from .theme import mono_font
+        self.run_detail.setFont(mono_font())
+        dv.addWidget(self.run_detail)
+        actions = QHBoxLayout()
+        self.run_log_btn = QPushButton("Ver log")
+        self.run_log_btn.clicked.connect(self._run_log)
+        self.run_rerun_btn = QPushButton("Reexecutar")
+        self.run_rerun_btn.clicked.connect(self._run_rerun)
+        self.run_cancel_btn = QPushButton("Cancelar execução")
+        self.run_cancel_btn.clicked.connect(self._run_cancel)
+        self.run_web_btn = QPushButton("Abrir no navegador")
+        self.run_web_btn.clicked.connect(self._run_web)
+        for b in (self.run_log_btn, self.run_rerun_btn, self.run_cancel_btn, self.run_web_btn):
+            actions.addWidget(b)
+        actions.addStretch(1)
+        dv.addLayout(actions)
+        splitter.addWidget(detail)
+        splitter.setSizes([280, 320])
+        v.addWidget(splitter, 1)
+        return w
+
+    # ------------------------------------------------------------- Repo tab
+    def _build_repo_tab(self) -> QWidget:
+        w = QWidget()
+        v = QVBoxLayout(w)
+        bar = QHBoxLayout()
+        bar.addStretch(1)
+        self.repo_refresh = QPushButton("Atualizar")
+        self.repo_refresh.clicked.connect(self._load_repo)
+        bar.addWidget(self.repo_refresh)
+        v.addLayout(bar)
+        self.repo_info = QTextBrowser()
+        self.repo_info.setOpenExternalLinks(True)
+        v.addWidget(self.repo_info, 1)
+        return w
+
+    # ------------------------------------------------------------ utilitário
+    @staticmethod
+    def _init_table(table: QTableWidget) -> None:
+        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.verticalHeader().setVisible(False)
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        table.horizontalHeader().setStretchLastSection(True)
+
+    def reload(self) -> None:
+        if not self.state.has_repo:
+            return
+        if not self.state.gh.installed():
+            self._show_unavailable("O GitHub CLI (gh) não está instalado.\n"
+                                   "Instale com: sudo pacman -S github-cli")
+            return
+        self._load_prs()
+        self._load_issues()
+        self._load_runs()
+        self._load_repo()
+
+    def _show_unavailable(self, msg: str) -> None:
+        self.pr_detail.setPlainText(msg)
+        self.issue_detail.setPlainText(msg)
+        self.run_detail.setPlainText(msg)
+        self.repo_info.setPlainText(msg)
+
+    # --------------------------------------------------------------- PRs
+    def _load_prs(self) -> None:
+        if not self.state.has_repo or not self.state.gh.installed():
+            return
+        gh = self.state.gh
+        state = self.pr_state.currentText()
+        self.state.run(lambda: gh.pr_list(state=state), on_done=self._fill_prs,
+                       busy_msg="Carregando PRs…")
+
+    def _fill_prs(self, prs: list) -> None:
+        self.pr_table.setRowCount(0)
+        for pr in prs:
+            row = self.pr_table.rowCount()
+            self.pr_table.insertRow(row)
+            num = QTableWidgetItem(str(pr.get("number", "")))
+            num.setData(Qt.ItemDataRole.UserRole, pr)
+            self.pr_table.setItem(row, 0, num)
+            self.pr_table.setItem(row, 1, QTableWidgetItem(pr.get("title", "")))
+            self.pr_table.setItem(row, 2, QTableWidgetItem(_login(pr.get("author"))))
+            self.pr_table.setItem(
+                row, 3, QTableWidgetItem(f"{pr.get('baseRefName','')} ← {pr.get('headRefName','')}"))
+            state = pr.get("state", "")
+            if pr.get("isDraft"):
+                state += " (draft)"
+            st_item = QTableWidgetItem(state)
+            st_item.setForeground(QBrush(self._state_color(pr.get("state", ""))))
+            self.pr_table.setItem(row, 4, st_item)
+            self.pr_table.setItem(row, 5, QTableWidgetItem(pr.get("reviewDecision", "") or "—"))
+
+    def _on_pr_select(self) -> None:
+        pr = self._current_row(self.pr_table)
+        if not pr:
+            return
+        gh = self.state.gh
+        num = pr.get("number")
+        self.state.run(lambda: gh.pr_view(num), on_done=self._fill_pr_detail,
+                       busy_msg="Carregando PR…")
+
+    def _fill_pr_detail(self, pr: dict) -> None:
+        if "error" in pr:
+            self.pr_detail.setPlainText(pr["error"])
+            return
+        c = status_color("accent").name()
+        body = html.escape(pr.get("body", "") or "").replace("\n", "<br>")
+        checks = self._rollup(pr.get("statusCheckRollup"))
+        self.pr_detail.setHtml(
+            f"<h3 style='color:{c}'>#{pr.get('number')} — {html.escape(pr.get('title',''))}</h3>"
+            f"<p><b>{_login(pr.get('author'))}</b> · {pr.get('baseRefName','')} ← "
+            f"{pr.get('headRefName','')} · estado: {pr.get('state','')}"
+            f" · <a href='{html.escape(pr.get('url',''))}'>abrir</a></p>"
+            f"<p>+{pr.get('additions',0)} −{pr.get('deletions',0)} em "
+            f"{pr.get('changedFiles',0)} arquivo(s) · rótulos: {_labels(pr.get('labels'))}</p>"
+            f"<p>Checks: {checks}</p><hr>{body}")
+
+    @staticmethod
+    def _rollup(rollup) -> str:
+        if not rollup:
+            return "—"
+        counts: dict[str, int] = {}
+        for item in rollup:
+            if isinstance(item, dict):
+                key = item.get("conclusion") or item.get("status") or "?"
+                counts[key] = counts.get(key, 0) + 1
+        return ", ".join(f"{k}: {v}" for k, v in counts.items()) or "—"
+
+    def _pr_checkout(self) -> None:
+        pr = self._current_row(self.pr_table)
+        if not pr:
+            return
+        gh = self.state.gh
+        num = pr.get("number")
+        self.state.run_mutation(lambda: gh.pr_checkout(num),
+                                success_msg=f"PR #{num} em checkout.", busy_msg="Checkout do PR…")
+
+    def _pr_merge(self) -> None:
+        pr = self._current_row(self.pr_table)
+        if not pr:
+            return
+        num = pr.get("number")
+        from PySide6.QtWidgets import QInputDialog
+        method, ok = QInputDialog.getItem(
+            self, f"Merge PR #{num}", "Método:", ["merge", "squash", "rebase"], 0, False)
+        if not ok:
+            return
+        del_ret = QMessageBox.question(
+            self, "Excluir branch?", "Excluir a branch de origem após o merge?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        delete = del_ret == QMessageBox.StandardButton.Yes
+        gh = self.state.gh
+        self.state.run_mutation(lambda: gh.pr_merge(num, method=method, delete_branch=delete),
+                                success_msg=f"PR #{num} mesclado.", busy_msg="Mesclando PR…")
+
+    def _pr_close(self) -> None:
+        pr = self._current_row(self.pr_table)
+        if not pr:
+            return
+        num = pr.get("number")
+        gh = self.state.gh
+        self.state.run_mutation(lambda: gh.pr_close(num),
+                                success_msg=f"PR #{num} fechado.", busy_msg="Fechando PR…")
+
+    def _pr_web(self) -> None:
+        pr = self._current_row(self.pr_table)
+        if pr and pr.get("url"):
+            QDesktopServices.openUrl(QUrl(pr["url"]))
+
+    def _create_pr(self) -> None:
+        if not self.state.has_repo or not self.state.gh.installed():
+            return
+        git = self.state.git
+        gh = self.state.gh
+
+        def prep():
+            branch = git.current_branch()
+            default = git.config_get("init.defaultBranch") or "main"
+            return branch, default
+
+        def ask(data):
+            branch, default = data
+            dlg = _CreatePrDialog(default, branch, self)
+            if dlg.exec() != QDialog.DialogCode.Accepted:
+                return
+            vals = dlg.values()
+            if not vals["title"]:
+                QMessageBox.information(self, "Novo PR", "Informe um título.")
+                return
+            self.state.run_mutation(
+                lambda: gh.pr_create(vals["title"], vals["body"], base=vals["base"],
+                                     head=vals["head"], draft=vals["draft"]),
+                success_msg="Pull request criado.", busy_msg="Criando PR…")
+
+        self.state.run(prep, on_done=ask, busy_msg="Preparando…")
+
+    # --------------------------------------------------------------- Issues
+    def _load_issues(self) -> None:
+        if not self.state.has_repo or not self.state.gh.installed():
+            return
+        gh = self.state.gh
+        state = self.issue_state.currentText()
+        self.state.run(lambda: gh.issue_list(state=state), on_done=self._fill_issues,
+                       busy_msg="Carregando issues…")
+
+    def _fill_issues(self, issues: list) -> None:
+        self.issue_table.setRowCount(0)
+        for it in issues:
+            row = self.issue_table.rowCount()
+            self.issue_table.insertRow(row)
+            num = QTableWidgetItem(str(it.get("number", "")))
+            num.setData(Qt.ItemDataRole.UserRole, it)
+            self.issue_table.setItem(row, 0, num)
+            self.issue_table.setItem(row, 1, QTableWidgetItem(it.get("title", "")))
+            self.issue_table.setItem(row, 2, QTableWidgetItem(_login(it.get("author"))))
+            self.issue_table.setItem(row, 3, QTableWidgetItem(_labels(it.get("labels"))))
+            st = QTableWidgetItem(it.get("state", ""))
+            st.setForeground(QBrush(self._state_color(it.get("state", ""))))
+            self.issue_table.setItem(row, 4, st)
+
+    def _on_issue_select(self) -> None:
+        it = self._current_row(self.issue_table)
+        if not it:
+            return
+        gh = self.state.gh
+        num = it.get("number")
+        self.state.run(lambda: gh.issue_view(num), on_done=self._fill_issue_detail,
+                       busy_msg="Carregando issue…")
+
+    def _fill_issue_detail(self, it: dict) -> None:
+        if "error" in it:
+            self.issue_detail.setPlainText(it["error"])
+            return
+        c = status_color("accent").name()
+        body = html.escape(it.get("body", "") or "").replace("\n", "<br>")
+        self.issue_detail.setHtml(
+            f"<h3 style='color:{c}'>#{it.get('number')} — {html.escape(it.get('title',''))}</h3>"
+            f"<p><b>{_login(it.get('author'))}</b> · estado: {it.get('state','')}"
+            f" · rótulos: {_labels(it.get('labels'))}"
+            f" · <a href='{html.escape(it.get('url',''))}'>abrir</a></p><hr>{body}")
+
+    def _issue_toggle(self) -> None:
+        it = self._current_row(self.issue_table)
+        if not it:
+            return
+        gh = self.state.gh
+        num = it.get("number")
+        is_open = (it.get("state", "").upper() == "OPEN")
+        fn = (lambda: gh.issue_close(num)) if is_open else (lambda: gh.issue_reopen(num))
+        self.state.run_mutation(fn, success_msg=f"Issue #{num} atualizada.",
+                                busy_msg="Atualizando issue…")
+
+    def _issue_web(self) -> None:
+        it = self._current_row(self.issue_table)
+        if it and it.get("url"):
+            QDesktopServices.openUrl(QUrl(it["url"]))
+
+    def _create_issue(self) -> None:
+        if not self.state.has_repo or not self.state.gh.installed():
+            return
+        dlg = _CreateIssueDialog(self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        vals = dlg.values()
+        if not vals["title"]:
+            QMessageBox.information(self, "Nova issue", "Informe um título.")
+            return
+        gh = self.state.gh
+        self.state.run_mutation(
+            lambda: gh.issue_create(vals["title"], vals["body"], labels=vals["labels"]),
+            success_msg="Issue criada.", busy_msg="Criando issue…")
+
+    # --------------------------------------------------------------- Runs
+    def _load_runs(self) -> None:
+        if not self.state.has_repo or not self.state.gh.installed():
+            return
+        gh = self.state.gh
+        self.state.run(gh.run_list, on_done=self._fill_runs, busy_msg="Carregando execuções…")
+
+    def _fill_runs(self, runs: list) -> None:
+        self.run_table.setRowCount(0)
+        for r in runs:
+            row = self.run_table.rowCount()
+            self.run_table.insertRow(row)
+            concl = r.get("conclusion") or r.get("status") or ""
+            st = QTableWidgetItem(self._run_icon(r) + " " + concl)
+            st.setData(Qt.ItemDataRole.UserRole, r)
+            st.setForeground(QBrush(self._run_color(r)))
+            self.run_table.setItem(row, 0, st)
+            self.run_table.setItem(row, 1, QTableWidgetItem(r.get("workflowName", r.get("name", ""))))
+            self.run_table.setItem(row, 2, QTableWidgetItem(r.get("displayTitle", "")))
+            self.run_table.setItem(row, 3, QTableWidgetItem(r.get("headBranch", "")))
+            self.run_table.setItem(row, 4, QTableWidgetItem(r.get("event", "")))
+            self.run_table.setItem(row, 5, QTableWidgetItem(r.get("createdAt", "")[:19].replace("T", " ")))
+
+    @staticmethod
+    def _run_icon(r: dict) -> str:
+        concl = (r.get("conclusion") or "").lower()
+        status = (r.get("status") or "").lower()
+        if status in ("in_progress", "queued", "waiting", "pending"):
+            return "●"
+        return {"success": "✔", "failure": "✖", "cancelled": "⊘",
+                "skipped": "»"}.get(concl, "•")
+
+    def _run_color(self, r: dict):
+        concl = (r.get("conclusion") or "").lower()
+        status = (r.get("status") or "").lower()
+        if status in ("in_progress", "queued", "waiting", "pending"):
+            return status_color("warn")
+        if concl == "success":
+            return status_color("ok")
+        if concl in ("failure", "cancelled", "timed_out"):
+            return status_color("error")
+        return status_color("muted")
+
+    def _on_run_select(self) -> None:
+        r = self._current_row(self.run_table)
+        if not r:
+            return
+        gh = self.state.gh
+        rid = r.get("databaseId")
+        self.state.run(lambda: gh.run_view(rid),
+                       on_done=lambda t: self.run_detail.setPlainText(t),
+                       busy_msg="Carregando execução…")
+
+    def _run_log(self) -> None:
+        r = self._current_row(self.run_table)
+        if not r:
+            return
+        gh = self.state.gh
+        rid = r.get("databaseId")
+        self.run_detail.setPlainText("Carregando log…")
+        self.state.run(lambda: gh.run_view_log(rid),
+                       on_done=lambda t: self.run_detail.setPlainText(t or "(log vazio)"),
+                       busy_msg="Baixando log…")
+
+    def _run_rerun(self) -> None:
+        r = self._current_row(self.run_table)
+        if not r:
+            return
+        gh = self.state.gh
+        rid = r.get("databaseId")
+        self.state.run_mutation(lambda: gh.run_rerun(rid),
+                                success_msg="Reexecução solicitada.", busy_msg="Reexecutando…")
+
+    def _run_cancel(self) -> None:
+        r = self._current_row(self.run_table)
+        if not r:
+            return
+        gh = self.state.gh
+        rid = r.get("databaseId")
+        self.state.run_mutation(lambda: gh.run_cancel(rid),
+                                success_msg="Execução cancelada.", busy_msg="Cancelando…")
+
+    def _run_web(self) -> None:
+        r = self._current_row(self.run_table)
+        if r and r.get("url"):
+            QDesktopServices.openUrl(QUrl(r["url"]))
+
+    # --------------------------------------------------------------- Repo
+    def _load_repo(self) -> None:
+        if not self.state.has_repo or not self.state.gh.installed():
+            return
+        gh = self.state.gh
+
+        def work():
+            return {"repo": gh.repo_view(), "auth": gh.auth_status()}
+
+        self.state.run(work, on_done=self._fill_repo, busy_msg="Consultando GitHub…")
+
+    def _fill_repo(self, data: dict) -> None:
+        repo = data["repo"]
+        auth = html.escape(data["auth"])
+        if "error" in repo:
+            self.repo_info.setHtml(
+                f"<p>Não foi possível ler o repositório remoto:</p>"
+                f"<pre>{html.escape(repo['error'])}</pre>"
+                f"<h4>Autenticação</h4><pre>{auth}</pre>")
+            return
+        c = status_color("accent").name()
+        owner = _login(repo.get("owner"))
+        default = repo.get("defaultBranchRef") or {}
+        self.repo_info.setHtml(
+            f"<h2 style='color:{c}'>{owner}/{html.escape(repo.get('name',''))}</h2>"
+            f"<p>{html.escape(repo.get('description','') or '')}</p>"
+            f"<ul>"
+            f"<li>Visibilidade: {repo.get('visibility','')}</li>"
+            f"<li>Branch padrão: {html.escape(default.get('name','') if isinstance(default, dict) else '')}</li>"
+            f"<li>★ {repo.get('stargazerCount',0)} · forks: {repo.get('forkCount',0)}</li>"
+            f"<li>Fork: {'sim' if repo.get('isFork') else 'não'} · "
+            f"privado: {'sim' if repo.get('isPrivate') else 'não'}</li>"
+            f"<li><a href='{html.escape(repo.get('url',''))}'>{html.escape(repo.get('url',''))}</a></li>"
+            f"</ul><h4>Autenticação</h4><pre>{auth}</pre>")
+
+    # ------------------------------------------------------------ utilitário
+    @staticmethod
+    def _current_row(table: QTableWidget) -> Optional[dict]:
+        items = table.selectedItems()
+        if not items:
+            return None
+        return table.item(items[0].row(), 0).data(Qt.ItemDataRole.UserRole)
+
+    @staticmethod
+    def _state_color(state: str):
+        s = state.upper()
+        if s == "OPEN":
+            return status_color("ok")
+        if s == "MERGED":
+            return status_color("accent")
+        if s == "CLOSED":
+            return status_color("error")
+        return status_color("muted")

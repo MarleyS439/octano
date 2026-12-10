@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "gitgh-manager"
+version = "1.0.0"
+description = "Gerenciador completo de git + GitHub CLI para KDE Plasma (PySide6)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.6"]
+
+[project.scripts]
+gitgh-manager = "gitgh.app:main"
+
+[tool.setuptools]
+packages = ["gitgh", "gitgh.core", "gitgh.ui"]

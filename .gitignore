@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+*.egg
+
+# Ambientes virtuais
+.venv/
+venv/
+env/
+
+# Ferramentas / caches
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Editores
+.vscode/
+.idea/
+*.swp
