@@ -12,23 +12,51 @@ _ASSETS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets")
 
 def setup_resizable_columns(table: QTableWidget, stretch_col: int,
                             widths) -> None:
-    """Deixa todas as colunas da tabela redimensionáveis pelo usuário (arraste).
+    """Deixa TODAS as colunas da tabela redimensionáveis pelo usuário (arraste).
 
-    A coluna ``stretch_col`` (de conteúdo) preenche o espaço restante, mas
-    todas as bordas continuam arrastáveis — arrastar uma borda vizinha
-    também ajusta a coluna de conteúdo. ``widths`` é a largura inicial de
-    cada coluna (0/None para ignorar; a coluna stretch ignora a largura).
+    Todas ficam em modo Interactive — nenhuma em Stretch —, para que qualquer
+    coluna possa ser arrastada, inclusive a de conteúdo. A coluna ``stretch_col``
+    recebe uma largura inicial mais generosa quando ``widths`` traz 0 para ela,
+    preenchendo melhor o painel. As colunas também podem ser reordenadas.
     """
     hh = table.horizontalHeader()
     hh.setStretchLastSection(False)
-    hh.setSectionsMovable(True)  # permite também reordenar as colunas
+    hh.setSectionsMovable(True)
     for i in range(table.columnCount()):
-        mode = (QHeaderView.ResizeMode.Stretch if i == stretch_col
-                else QHeaderView.ResizeMode.Interactive)
-        hh.setSectionResizeMode(i, mode)
+        hh.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
     for i, w in enumerate(widths):
-        if w and i != stretch_col:
-            table.setColumnWidth(i, w)
+        table.setColumnWidth(i, w if w else (320 if i == stretch_col else 120))
+
+
+def open_url(url: str) -> bool:
+    """Abre uma URL no navegador padrão, com alternativas se o Qt falhar.
+
+    Em alguns ambientes (sessões Wayland/KDE, processo desacoplado do terminal)
+    ``QDesktopServices.openUrl`` pode não conseguir abrir; neste caso recorremos
+    a abridores externos (xdg-open, gio, kde-open) desacoplados.
+    """
+    url = (url or "").strip()
+    if not url:
+        return False
+    from PySide6.QtCore import QUrl
+    from PySide6.QtGui import QDesktopServices
+    if QDesktopServices.openUrl(QUrl(url)):
+        return True
+    import shutil
+    import subprocess
+    for opener in ("xdg-open", "gio", "kde-open", "kde-open5", "gnome-open"):
+        exe = shutil.which(opener)
+        if not exe:
+            continue
+        argv = [exe, "open", url] if opener == "gio" else [exe, url]
+        try:
+            subprocess.Popen(argv, stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
+                             start_new_session=True)
+            return True
+        except OSError:
+            continue
+    return False
 
 
 def app_icon() -> QIcon:

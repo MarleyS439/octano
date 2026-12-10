@@ -4,7 +4,7 @@ from __future__ import annotations
 import html
 from typing import Optional
 
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QBrush, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import t
 from ..core.state import AppState
-from .theme import setup_resizable_columns, status_color
+from .theme import open_url, setup_resizable_columns, status_color
 
 
 def _login(obj) -> str:
@@ -93,6 +93,9 @@ class _CreateIssueDialog(QDialog):
 
 
 class GhPanel(QWidget):
+    # Pede à janela principal para abrir a aba Histórico (após mesclar um PR).
+    open_history = Signal()
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -142,7 +145,8 @@ class GhPanel(QWidget):
         dv = QVBoxLayout(detail)
         dv.setContentsMargins(0, 0, 0, 0)
         self.pr_detail = QTextBrowser()
-        self.pr_detail.setOpenExternalLinks(True)
+        self.pr_detail.setOpenLinks(False)
+        self.pr_detail.anchorClicked.connect(lambda u: self._open(u.toString()))
         dv.addWidget(self.pr_detail)
         actions = QHBoxLayout()
         self.pr_checkout_btn = QPushButton("Checkout")
@@ -194,7 +198,8 @@ class GhPanel(QWidget):
         dv = QVBoxLayout(detail)
         dv.setContentsMargins(0, 0, 0, 0)
         self.issue_detail = QTextBrowser()
-        self.issue_detail.setOpenExternalLinks(True)
+        self.issue_detail.setOpenLinks(False)
+        self.issue_detail.anchorClicked.connect(lambda u: self._open(u.toString()))
         dv.addWidget(self.issue_detail)
         actions = QHBoxLayout()
         self.issue_close_btn = QPushButton("Fechar/Reabrir")
@@ -241,13 +246,17 @@ class GhPanel(QWidget):
         actions = QHBoxLayout()
         self.run_log_btn = QPushButton("Ver log")
         self.run_log_btn.clicked.connect(self._run_log)
+        self.run_failed_btn = QPushButton("Ver falha")
+        self.run_failed_btn.setToolTip("Mostra o log apenas dos passos que falharam")
+        self.run_failed_btn.clicked.connect(self._run_log_failed)
         self.run_rerun_btn = QPushButton("Reexecutar")
         self.run_rerun_btn.clicked.connect(self._run_rerun)
         self.run_cancel_btn = QPushButton("Cancelar execução")
         self.run_cancel_btn.clicked.connect(self._run_cancel)
         self.run_web_btn = QPushButton("Abrir no navegador")
         self.run_web_btn.clicked.connect(self._run_web)
-        for b in (self.run_log_btn, self.run_rerun_btn, self.run_cancel_btn, self.run_web_btn):
+        for b in (self.run_log_btn, self.run_failed_btn, self.run_rerun_btn,
+                  self.run_cancel_btn, self.run_web_btn):
             actions.addWidget(b)
         actions.addStretch(1)
         dv.addLayout(actions)
@@ -267,7 +276,8 @@ class GhPanel(QWidget):
         bar.addWidget(self.repo_refresh)
         v.addLayout(bar)
         self.repo_info = QTextBrowser()
-        self.repo_info.setOpenExternalLinks(True)
+        self.repo_info.setOpenLinks(False)
+        self.repo_info.anchorClicked.connect(lambda u: self._open(u.toString()))
         v.addWidget(self.repo_info, 1)
         return w
 
@@ -379,6 +389,7 @@ class GhPanel(QWidget):
         if not pr:
             return
         num = pr.get("number")
+        base = pr.get("baseRefName", "")
         from PySide6.QtWidgets import QInputDialog
         method, ok = QInputDialog.getItem(
             self, f"Merge PR #{num}", "Método:", ["merge", "squash", "rebase"], 0, False)
@@ -390,8 +401,50 @@ class GhPanel(QWidget):
             QMessageBox.StandardButton.No)
         delete = del_ret == QMessageBox.StandardButton.Yes
         gh = self.state.gh
-        self.state.run_mutation(lambda: gh.pr_merge(num, method=method, delete_branch=delete),
-                                success_msg=f"PR #{num} mesclado.", busy_msg="Mesclando PR…")
+        msg = f"PR #{num} mesclado em '{base}'." if base else f"PR #{num} mesclado."
+        self.state.run_mutation(
+            lambda: gh.pr_merge(num, method=method, delete_branch=delete),
+            success_msg=msg, busy_msg="Mesclando PR…",
+            on_done=lambda _r: self._after_pr_merge(num, base, method, delete))
+
+    def _after_pr_merge(self, num, base: str, method: str, delete: bool) -> None:
+        """Dá um retorno claro do merge e oferece acompanhar no histórico."""
+        info = (f"PR #{num} mesclado em '{base}' (método: {method})."
+                if base else f"PR #{num} mesclado (método: {method}).")
+        if delete:
+            info += "\nA branch de origem foi excluída no GitHub."
+        box = QMessageBox(self)
+        box.setWindowTitle("Merge concluído")
+        box.setIcon(QMessageBox.Icon.Information)
+        box.setText(info)
+        box.setInformativeText(
+            "O merge aconteceu no GitHub. Quer atualizar a branch "
+            f"'{base}' local (checkout + pull) e abrir o Histórico para "
+            "acompanhar o commit de merge?" if base else
+            "O merge aconteceu no GitHub. Quer atualizar o repositório local "
+            "(pull) e abrir o Histórico para acompanhar?")
+        yes = box.addButton("Atualizar e ver histórico",
+                            QMessageBox.ButtonRole.AcceptRole)
+        box.addButton("Agora não", QMessageBox.ButtonRole.RejectRole)
+        box.exec()
+        if box.clickedButton() is yes:
+            self._sync_base_and_show_history(base)
+
+    def _sync_base_and_show_history(self, base: str) -> None:
+        git = self.state.git
+
+        def work():
+            if base:
+                git.checkout(base)
+            git.pull()
+            return True
+
+        self.state.run_mutation(
+            work,
+            success_msg=(f"'{base}' atualizada com o merge." if base
+                         else "Repositório atualizado."),
+            busy_msg="Trazendo o merge (checkout + pull)…",
+            on_done=lambda _r: self.open_history.emit())
 
     def _pr_close(self) -> None:
         pr = self._current_row(self.pr_table)
@@ -402,13 +455,26 @@ class GhPanel(QWidget):
         self.state.run_mutation(lambda: gh.pr_close(num),
                                 success_msg=f"PR #{num} fechado.", busy_msg="Fechando PR…")
 
+    def _open(self, url: Optional[str]) -> None:
+        """Abre uma URL no navegador; avisa se não for possível."""
+        if not open_url(url or ""):
+            self.state.error.emit(
+                "Navegador", "Não foi possível abrir o navegador do sistema.")
+
     def _pr_web(self) -> None:
         pr = self._current_row(self.pr_table)
-        if pr and pr.get("url"):
-            QDesktopServices.openUrl(QUrl(pr["url"]))
+        if pr:
+            self._open(pr.get("url"))
 
     def _create_pr(self) -> None:
-        if not self.state.has_repo or not self.state.gh.installed():
+        if not self.state.has_repo:
+            QMessageBox.information(self, "Novo PR", "Abra um repositório primeiro.")
+            return
+        if not self.state.gh.installed():
+            QMessageBox.information(
+                self, "Novo PR",
+                "O GitHub CLI (gh) não foi encontrado no PATH. Instale-o e "
+                "autentique-se (Conta → Configurar token do GitHub…) para criar PRs.")
             return
         git = self.state.git
         gh = self.state.gh
@@ -420,12 +486,24 @@ class GhPanel(QWidget):
 
         def ask(data):
             branch, default = data
+            if not branch:
+                QMessageBox.information(
+                    self, "Novo PR",
+                    "Você está com o HEAD destacado (fora de uma branch). "
+                    "Faça checkout de uma branch com seus commits para abrir o PR.")
+                return
             dlg = _CreatePrDialog(default, branch, self)
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return
             vals = dlg.values()
             if not vals["title"]:
                 QMessageBox.information(self, "Novo PR", "Informe um título.")
+                return
+            if vals["head"] and vals["head"] == vals["base"]:
+                QMessageBox.information(
+                    self, "Novo PR",
+                    "A branch de origem (head) e a de destino (base) são a mesma. "
+                    "Crie o PR a partir de uma branch diferente da base.")
                 return
             self.state.run_mutation(
                 lambda: gh.pr_create(vals["title"], vals["body"], base=vals["base"],
@@ -492,8 +570,8 @@ class GhPanel(QWidget):
 
     def _issue_web(self) -> None:
         it = self._current_row(self.issue_table)
-        if it and it.get("url"):
-            QDesktopServices.openUrl(QUrl(it["url"]))
+        if it:
+            self._open(it.get("url"))
 
     def _create_issue(self) -> None:
         if not self.state.has_repo or not self.state.gh.installed():
@@ -574,6 +652,19 @@ class GhPanel(QWidget):
                        on_done=lambda t: self.run_detail.setPlainText(t or "(log vazio)"),
                        busy_msg="Baixando log…")
 
+    def _run_log_failed(self) -> None:
+        r = self._current_row(self.run_table)
+        if not r:
+            return
+        gh = self.state.gh
+        rid = r.get("databaseId")
+        self.run_detail.setPlainText("Carregando log da falha…")
+        self.state.run(
+            lambda: gh.run_view_log_failed(rid),
+            on_done=lambda t: self.run_detail.setPlainText(
+                t or "(nenhum passo com falha — a execução pode não ter falhado)"),
+            busy_msg="Baixando log da falha…")
+
     def _run_rerun(self) -> None:
         r = self._current_row(self.run_table)
         if not r:
@@ -594,8 +685,8 @@ class GhPanel(QWidget):
 
     def _run_web(self) -> None:
         r = self._current_row(self.run_table)
-        if r and r.get("url"):
-            QDesktopServices.openUrl(QUrl(r["url"]))
+        if r:
+            self._open(r.get("url"))
 
     # --------------------------------------------------------------- Repo
     def _load_repo(self) -> None:

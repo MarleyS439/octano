@@ -95,6 +95,7 @@ class MainWindow(QMainWindow):
         self.history_panel = HistoryPanel(self.state)
         self.branch_panel = BranchPanel(self.state)
         self.gh_panel = GhPanel(self.state)
+        self.gh_panel.open_history.connect(self._show_history_tab)
         self.terminal = TerminalPanel(self.state)
         self.log_panel = LogPanel(self.state)
         self.tabs.addTab(self.dashboard, icon("dashboard-show", "view-statistics"), "Visão geral")
@@ -497,6 +498,10 @@ class MainWindow(QMainWindow):
             lambda: git.checkout(name),
             success_msg=f"{t('Checkout')}: {name}",
             busy_msg=t("Trocando de branch…"))
+
+    def _show_history_tab(self) -> None:
+        """Abre a aba Histórico (usado após mesclar um PR)."""
+        self.tabs.setCurrentWidget(self.history_panel)
 
     def _connect_state(self) -> None:
         self.state.repo_opened.connect(self._on_repo_opened)

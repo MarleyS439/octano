@@ -164,6 +164,10 @@ class Gh:
     def run_view_log(self, run_id: int) -> str:
         return self._run(["run", "view", str(run_id), "--log"], timeout=300).stdout
 
+    def run_view_log_failed(self, run_id: int) -> str:
+        """Log apenas dos passos que falharam — mostra direto o erro."""
+        return self._run(["run", "view", str(run_id), "--log-failed"], timeout=300).stdout
+
     def run_view(self, run_id: int) -> str:
         return self._run(["run", "view", str(run_id)], timeout=120).output
 

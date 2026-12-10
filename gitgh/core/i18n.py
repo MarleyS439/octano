@@ -110,6 +110,9 @@ _EN: dict[str, str] = {
     # gh panel
     "Novo PR…": "New PR…", "Nova issue…": "New issue…",
     "Fechar/Reabrir": "Close/Reopen", "Ver log": "View log",
+    "Ver falha": "View failure",
+    "Mostra o log apenas dos passos que falharam":
+        "Shows the log of failed steps only",
     "Reexecutar": "Re-run", "Cancelar execução": "Cancel run",
     "Status de autenticação atual:": "Current authentication status:",
     "Autenticar": "Authenticate", "Sair (logout)": "Sign out (logout)",

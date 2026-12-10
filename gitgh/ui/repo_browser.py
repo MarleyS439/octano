@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 
 from ..core.i18n import t, translate_tree
 from ..core.state import AppState
-from .theme import icon, setup_resizable_columns, status_color
+from .theme import icon, open_url, setup_resizable_columns, status_color
 
 _ROLE = Qt.ItemDataRole.UserRole
 
@@ -149,8 +149,8 @@ class RepoBrowserDialog(QDialog):
 
     def _open_web(self) -> None:
         r = self._selected()
-        if r and r.get("url"):
-            QDesktopServices.openUrl(QUrl(r["url"]))
+        if r:
+            open_url(r.get("url") or "")
 
     def _clone(self) -> None:
         r = self._selected()
