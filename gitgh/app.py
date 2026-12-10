@@ -10,7 +10,11 @@ algumas tarefas rápidas direto pelo shell:
     octano doctor           verifica git e GitHub CLI (gh)
     octano --version        mostra a versão
     octano --lang pt|en     força o idioma da interface
+    octano -f, --foreground mantém a janela presa ao terminal (depuração)
     octano --help           mostra esta ajuda
+
+Por padrão, ao ser chamado de um terminal, o ``octano`` se desacopla dele
+(o shell volta na hora e a janela continua viva mesmo que o terminal feche).
 """
 from __future__ import annotations
 
@@ -32,8 +36,12 @@ Uso:
 
 Opções:
   --lang pt|en            Força o idioma da interface nesta execução.
+  -f, --foreground        Mantém a janela presa ao terminal (depuração).
   -V, --version           Mostra a versão e sai.
   -h, --help              Mostra esta ajuda e sai.
+
+Por padrão, chamado de um terminal, o octano se desacopla dele: o shell
+volta imediatamente e a janela sobrevive ao fechamento do terminal.
 """
 
 
@@ -125,7 +133,60 @@ def _cmd_doctor() -> int:
 
 
 # -------------------------------------------------------------- app gráfico
-def _run_gui(paths: list[str]) -> int:
+def _should_detach(foreground: bool) -> bool:
+    """Decide se a janela deve se desacoplar do terminal.
+
+    Só em POSIX e quando chamado de um terminal interativo — assim, lançado
+    por um atalho/.desktop (sem TTY), nada muda.
+    """
+    if foreground or os.name != "posix" or os.environ.get("OCTANO_NO_DETACH"):
+        return False
+    try:
+        return bool(sys.stdin.isatty() or sys.stdout.isatty() or sys.stderr.isatty())
+    except (ValueError, OSError):
+        return False
+
+
+def _detach_from_terminal() -> None:
+    """Desacopla o processo da TTY (duplo fork + setsid).
+
+    Chamado ANTES de iniciar o Qt — fazer fork com o Qt já ativo é inseguro.
+    O processo original devolve o prompt ao shell; o neto segue com a janela,
+    com os descritores padrão redirecionados para /dev/null.
+    """
+    try:
+        if os.fork() > 0:
+            os._exit(0)            # processo original: devolve o prompt
+    except OSError:
+        return                     # sem fork disponível: segue em primeiro plano
+    try:
+        os.setsid()                # nova sessão, sem terminal de controle
+    except OSError:
+        pass
+    try:
+        if os.fork() > 0:
+            os._exit(0)            # impede readquirir um terminal de controle
+    except OSError:
+        pass
+    try:
+        devnull = os.open(os.devnull, os.O_RDWR)
+        os.dup2(devnull, 0)
+        os.dup2(devnull, 1)
+        os.dup2(devnull, 2)
+        if devnull > 2:
+            os.close(devnull)
+    except OSError:
+        pass
+
+
+def _run_gui(paths: list[str], foreground: bool = False) -> int:
+    # Resolve o repositório inicial ANTES de desacoplar (depende do cwd atual).
+    initial = _detect_initial_repo(paths)
+
+    # Desacopla do terminal antes de qualquer coisa do Qt.
+    if _should_detach(foreground):
+        _detach_from_terminal()
+
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
@@ -153,8 +214,7 @@ def _run_gui(paths: list[str]) -> int:
     translate_tree(window)  # traduz a interface se o sistema estiver em inglês
     window.show()
 
-    # Abre o repositório inicial (argumento ou diretório atual), se houver um.
-    initial = _detect_initial_repo(paths)
+    # Abre o repositório inicial (resolvido no topo, antes do desacoplamento).
     QTimer.singleShot(
         0, lambda: state.open_repo(initial) if _looks_like_repo(initial) else None
     )
@@ -175,8 +235,9 @@ def main() -> int:
         print(f"Octano {__version__}")
         return 0
 
-    # Extrai --lang [pt|en] e separa o resto (subcomando / caminhos).
+    # Extrai --lang [pt|en] e -f/--foreground; separa o resto (subcomando/caminhos).
     rest: list[str] = []
+    foreground = False
     it = iter(args)
     for a in it:
         if a == "--lang":
@@ -187,6 +248,8 @@ def main() -> int:
             val = a.split("=", 1)[1]
             if val in ("pt", "en"):
                 os.environ["GITGH_LANG"] = val
+        elif a in ("-f", "--foreground"):
+            foreground = True
         else:
             rest.append(a)
 
@@ -198,4 +261,4 @@ def main() -> int:
     if cmd == "open":
         rest = rest[1:]
 
-    return _run_gui(rest)
+    return _run_gui(rest, foreground)
