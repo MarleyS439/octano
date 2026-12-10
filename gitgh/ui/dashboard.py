@@ -16,6 +16,16 @@ from ..core.state import AppState
 from .theme import status_color
 
 
+def _tilde(path: str) -> str:
+    """Abrevia o diretório home como ``~`` (omite o nome do usuário)."""
+    home = os.path.expanduser("~")
+    if path == home:
+        return "~"
+    if path.startswith(home + os.sep):
+        return "~" + path[len(home):]
+    return path
+
+
 class DashboardPanel(QWidget):
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
@@ -121,7 +131,7 @@ class DashboardPanel(QWidget):
 
         self.summary.setHtml(f"""
         <h2 style='color:{accent}'>{html.escape(os.path.basename(data['root'] or ''))}</h2>
-        <p style='color:{muted}'>{html.escape(data['root'] or '')}</p>
+        <p style='color:{muted}'>{html.escape(_tilde(data['root'] or ''))}</p>
         <table cellspacing='6'>
           <tr><td><b>Branch</b></td><td>{html.escape(data['branch'])} &nbsp; {ahead_behind}</td></tr>
           <tr><td><b>Upstream</b></td><td>{html.escape(status.upstream or '—')}</td></tr>

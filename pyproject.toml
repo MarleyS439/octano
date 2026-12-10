@@ -9,7 +9,8 @@ description = "Octano — gerenciador completo de git + GitHub CLI para KDE Plas
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
-authors = [{ name = "MarleyS439" }]
+authors = [{ name = "MarleyS439", email = "marleysantos439@gmail.com" }]
+maintainers = [{ name = "MarleyS439", email = "marleysantos439@gmail.com" }]
 keywords = ["git", "github", "gh", "diff", "vcs", "kde", "qt", "pyside6"]
 dependencies = ["PySide6>=6.6"]
 classifiers = [
@@ -24,9 +25,10 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/MarleyS439/octano"
+Homepage = "https://marleys439.github.io/octano/"
 Repository = "https://github.com/MarleyS439/octano"
 Issues = "https://github.com/MarleyS439/octano/issues"
+Changelog = "https://github.com/MarleyS439/octano/releases"
 
 # Comando de terminal: abre a janela e também oferece subcomandos de shell
 # (octano recent / doctor / --version). Em console-script a saída de texto

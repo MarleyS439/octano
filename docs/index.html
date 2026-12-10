@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto" data-lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Octano — Git &amp; GitHub manager for KDE Plasma</title>
+  <meta name="description" content="Octano manages git and the GitHub CLI in a native KDE Plasma app: an overview dashboard, staging with per-hunk and per-word diffs, a history graph, branches, tags and stashes, an integrated terminal, three-way conflict resolution and gh integration. Free and open source (MIT)." />
+  <link rel="canonical" href="https://marleys439.github.io/octano/" />
+  <meta name="theme-color" content="#f67400" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1b1e20" />
+
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Octano" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:locale:alternate" content="pt_BR" />
+  <meta property="og:url" content="https://marleys439.github.io/octano/" />
+  <meta property="og:title" content="Octano — Git &amp; GitHub manager for KDE Plasma" />
+  <meta property="og:description" content="Overview, staging with per-hunk and per-word diffs, history graph, branches, tags and stashes, an integrated terminal, three-way conflict resolution and gh integration, in a native Plasma window." />
+  <meta property="og:image" content="https://marleys439.github.io/octano/screenshots/overview.png" />
+  <meta property="og:image:width" content="1180" />
+  <meta property="og:image:height" content="740" />
+  <meta property="og:image:alt" content="Octano overview showing branch, HEAD, work-tree state and recent commits" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Octano — Git &amp; GitHub manager for KDE Plasma" />
+  <meta name="twitter:description" content="Git and the GitHub CLI in a native KDE Plasma app, with fine-grained diffs, a history graph and three-way conflict resolution. Free and open source." />
+  <meta name="twitter:image" content="https://marleys439.github.io/octano/screenshots/overview.png" />
+
+  <link rel="icon" type="image/svg+xml" href="assets/octano.svg" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Plasma Top Panel -->
+  <header class="plasma-panel" role="banner">
+    <div class="container panel-inner">
+      <a href="#top" class="brand" aria-label="Octano home">
+        <img src="assets/octano.svg" alt="Octano" width="28" height="28" class="brand-icon" />
+        <span class="brand-name">Octano</span>
+        <span class="badge-plasma" data-i18n="panelBadge">KDE Plasma</span>
+      </a>
+
+      <nav class="panel-nav" aria-label="Primary navigation">
+        <a href="#features" data-i18n="navFeatures">Features</a>
+        <a href="#workflow" data-i18n="navWorkflow">Workflow</a>
+        <a href="#screens" data-i18n="navScreens">Screens</a>
+        <a href="#install" data-i18n="navInstall">Install</a>
+        <a href="https://marleys439.github.io/" data-i18n="navApps">More apps</a>
+      </nav>
+
+      <div class="panel-actions">
+        <button id="langToggle" type="button" class="breeze-toolbtn" title="Switch language / Trocar idioma" aria-label="Switch language">
+          <span class="toolbtn-label" id="langLabel">PT</span>
+        </button>
+        <button id="themeToggle" type="button" class="breeze-toolbtn" title="Toggle Breeze Light/Dark" aria-label="Toggle Breeze Light/Dark">
+          <svg id="themeIconSun" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+            <path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+          <svg id="themeIconMoon" class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+          </svg>
+          <span class="toolbtn-label" id="themeLabel">Dark</span>
+        </button>
+        <a href="https://github.com/MarleyS439/octano" target="_blank" rel="noopener noreferrer" class="breeze-btn breeze-btn-ghost">
+          <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.531 1.032 1.531 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
+          </svg>
+          <span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero Section -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <div class="hero-kicker">
+            <img src="assets/octano-symbolic.svg" alt="" width="16" height="16" class="symbolic-tint" />
+            <span data-i18n="heroKicker">App for KDE Plasma · v1.0.0</span>
+          </div>
+          <h1 data-i18n="heroTitle">Git and the GitHub CLI, in one native Plasma window</h1>
+          <p class="hero-lead" data-i18n="heroLead">
+            A desktop manager for git and GitHub built with Python and PySide6 (Qt 6). See your repository at a glance, stage changes hunk by hunk, read per-word diffs, follow the history graph, manage branches, tags and stashes, resolve merge conflicts three-way, run commands in a built-in terminal and drive GitHub through the official gh CLI. Every action is a real git or gh command, run as you, with a full log.
+          </p>
+
+          <div class="hero-cta">
+            <a href="#install" class="breeze-btn breeze-btn-primary">
+              <svg class="icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3v12m0 0l-4.5-4.5M12 15l4.5-4.5M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+              <span data-i18n="ctaGet">Get Octano</span>
+            </a>
+            <a href="https://github.com/MarleyS439/octano" target="_blank" rel="noopener noreferrer" class="breeze-btn breeze-btn-secondary">
+              <span data-i18n="ctaSource">Source code</span>
+            </a>
+          </div>
+
+          <ul class="tech-chips" aria-label="Highlights">
+            <li class="chip"><span class="dot dot-blue"></span> PySide6 &amp; Qt 6</li>
+            <li class="chip"><span class="dot dot-green"></span> <span data-i18n="chipDiffs">Per-hunk &amp; per-word diffs</span></li>
+            <li class="chip"><span class="dot dot-orange"></span> <span data-i18n="chipConflict">Three-way conflict resolver</span></li>
+            <li class="chip"><span class="dot dot-purple"></span> <span data-i18n="chipTray">Tray &amp; notifications</span></li>
+          </ul>
+        </div>
+
+        <!-- Breeze Window Frame -->
+        <div class="breeze-window" role="region" aria-label="Octano preview">
+          <div class="breeze-titlebar">
+            <div class="titlebar-left">
+              <img src="assets/octano.svg" alt="" width="18" height="18" />
+              <span class="titlebar-text">Octano</span>
+            </div>
+            <div class="titlebar-tabs" role="tablist" aria-label="App screens">
+              <button type="button" role="tab" aria-selected="true" class="win-tab active" data-screen="overview" data-i18n="tabOverview">Overview</button>
+              <button type="button" role="tab" aria-selected="false" class="win-tab" data-screen="changes" data-i18n="tabChanges">Changes</button>
+              <button type="button" role="tab" aria-selected="false" class="win-tab" data-screen="history" data-i18n="tabHistory">History</button>
+              <button type="button" role="tab" aria-selected="false" class="win-tab" data-screen="branches" data-i18n="tabBranches">Branches</button>
+            </div>
+            <div class="titlebar-buttons" aria-hidden="true">
+              <span class="win-ctl win-min"></span>
+              <span class="win-ctl win-max"></span>
+              <span class="win-ctl win-close"></span>
+            </div>
+          </div>
+
+          <div class="breeze-viewport">
+            <button type="button" class="viewport-zoom" title="Enlarge screenshot" aria-label="Enlarge screenshot">
+              <img id="previewImage" data-shot="overview" src="screenshots/overview.png" width="1180" height="740" alt="Octano overview showing the branch, HEAD, work-tree state and recent commits" />
+              <span class="zoom-pill" data-i18n="zoomHint">Click to enlarge</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Features Section -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="featEyebrow">Everything in one place</span>
+          <h2 data-i18n="featTitle">Your whole git workflow in a clean Plasma interface</h2>
+          <p data-i18n="featSub">
+            Designed to feel like a native part of Plasma, following your theme, Breeze colour scheme, fonts and icons, in light and dark.
+          </p>
+        </div>
+
+        <div class="cards-grid">
+          <article class="breeze-card accent-blue">
+            <div class="card-header">
+              <span class="card-icon icon-blue" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="3" width="8" height="5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="13" y="10" width="8" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="3" y="13" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              </span>
+              <h3 data-i18n="f1Title">Overview at a Glance</h3>
+            </div>
+            <p data-i18n="f1Desc">
+              Branch, upstream and HEAD, how many files are staged, modified, untracked or conflicted, stashes, tags and the last fetch, next to your most recent commits. One click runs Fetch, Pull, Pull --rebase, Push or Push --force-with-lease.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-green">
+            <div class="card-header">
+              <span class="card-icon icon-green" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path d="M4 5h16M4 9h10M4 13h16M4 17h8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M18 15v6M15 18h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+              </span>
+              <h3 data-i18n="f2Title">Staging &amp; Fine Diffs</h3>
+            </div>
+            <p data-i18n="f2Desc">
+              Stage and unstage whole files or single hunks, discard safely, and read diffs unified or side by side, with per-word highlighting and whitespace options. Commit with amend, sign-off or without hooks, and Commit &amp; Push in one step.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-indigo">
+            <div class="card-header">
+              <span class="card-icon icon-indigo" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="19" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="12" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 7.2v9.6M8 5h6a2 2 0 012 2v3M8 19h6a2 2 0 002-2v-2" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              </span>
+              <h3 data-i18n="f3Title">History Graph</h3>
+            </div>
+            <p data-i18n="f3Desc">
+              Walk the commit graph with authors, dates and refs. Open any commit to see its diff, and check out, cherry-pick, revert, tag or reset from the log.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-purple">
+            <div class="card-header">
+              <span class="card-icon icon-purple" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><circle cx="6" cy="6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="6" cy="18" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="18" cy="6" r="2.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M6 8.2v7.6M8 6h4a4 4 0 014 4v0" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+              </span>
+              <h3 data-i18n="f4Title">Branches, Tags &amp; Stashes</h3>
+            </div>
+            <p data-i18n="f4Desc">
+              Local and remote branches, tags and stashes in one tree. Create, rename, delete, merge, rebase, push and set upstream; check out remote tracking branches; apply, pop or drop stashes — with confirmation before anything destructive.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-teal">
+            <div class="card-header">
+              <span class="card-icon icon-teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M7 9l3 3-3 3M13 15h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </span>
+              <h3 data-i18n="f5Title">Terminal &amp; Command Log</h3>
+            </div>
+            <p data-i18n="f5Desc">
+              A real interactive terminal inside the window for anything the panels do not cover, and a log that records every git and gh command Octano runs, with its output, exit code and timing.
+            </p>
+          </article>
+
+          <article class="breeze-card accent-orange">
+            <div class="card-header">
+              <span class="card-icon icon-orange" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 2C6.48 2 2 6.58 2 12.25c0 4.5 2.87 8.32 6.84 9.67.5.1.68-.22.68-.49 0-.24-.01-.88-.01-1.73-2.78.62-3.37-1.21-3.37-1.21-.46-1.18-1.11-1.5-1.11-1.5-.91-.63.07-.62.07-.62 1 .07 1.53 1.05 1.53 1.05.89 1.56 2.34 1.11 2.91.85.09-.66.35-1.11.63-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.3 9.3 0 0112 6.8c.85 0 1.71.12 2.51.34 1.9-1.33 2.74-1.05 2.74-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.35 4.8-4.58 5.05.36.32.68.94.68 1.9 0 1.37-.01 2.47-.01 2.81 0 .27.18.59.69.49A10.03 10.03 0 0022 12.25C22 6.58 17.52 2 12 2z"/></svg>
+              </span>
+              <h3 data-i18n="f6Title">GitHub, via gh</h3>
+            </div>
+            <p data-i18n="f6Desc">
+              Sign in with the official GitHub CLI, browse and clone your repositories, open pull requests and issues, and watch workflow runs — using your own gh authentication. The token dialog passes your PAT to gh through stdin only.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Workflow / Trust Section -->
+    <section id="workflow" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="trustEyebrow">Built on plain git</span>
+          <h2 data-i18n="trustTitle">Powerful, and honest about what it runs</h2>
+          <p data-i18n="trustSub">Octano is a friendly face over git and gh — never a black box.</p>
+        </div>
+
+        <div class="pillars-grid">
+          <div class="pillar-card">
+            <h3 data-i18n="t1Title">Three-Way Conflict Resolution</h3>
+            <p data-i18n-html="t1Desc">
+              When a merge or rebase stops with conflicts, Octano walks each file block by block, showing <strong>yours</strong>, <strong>theirs</strong> and the common <strong>base</strong>. Keep one side, take both, or edit the result, with a focus mode for one conflict at a time — then stage and continue.
+            </p>
+          </div>
+          <div class="pillar-card">
+            <h3 data-i18n="t2Title">Every Action Is a Real Command</h3>
+            <p data-i18n-html="t2Desc">
+              Nothing is faked. Each button runs the same <code>git</code> or <code>gh</code> command you would type, as your user, and the <strong>Log</strong> tab keeps the full history with output, exit codes and timing, so you always know exactly what happened.
+            </p>
+          </div>
+          <div class="pillar-card">
+            <h3 data-i18n="t3Title">Your Account, Your Machine</h3>
+            <p data-i18n-html="t3Desc">
+              Octano keeps no account of its own and talks to GitHub only through <code>gh</code>, with your existing authentication. It stores just your recent repositories and preferences locally; nothing leaves your computer except what <code>git</code> and <code>gh</code> already do.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- More Screens Section -->
+    <section id="screens" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="scrEyebrow">More screens</span>
+          <h2 data-i18n="scrTitle">A closer look</h2>
+          <p data-i18n="scrSub">Click any screenshot to enlarge it. They follow the light or dark theme you pick at the top.</p>
+        </div>
+
+        <div class="screens-grid">
+          <figure class="screen-figure">
+            <div class="breeze-window">
+              <div class="breeze-titlebar">
+                <div class="titlebar-left"><img src="assets/octano.svg" alt="" width="16" height="16" /><span class="titlebar-text" data-i18n="winChanges">Octano — Changes</span></div>
+                <div class="titlebar-buttons" aria-hidden="true"><span class="win-ctl"></span><span class="win-ctl"></span><span class="win-ctl win-close"></span></div>
+              </div>
+              <div class="breeze-viewport">
+                <button type="button" class="viewport-zoom" title="Enlarge screenshot" aria-label="Enlarge screenshot">
+                  <img data-shot="changes" src="screenshots/changes.png" width="1180" height="740" loading="lazy" alt="Staging a file with its per-word diff, hunk controls and commit box" />
+                  <span class="zoom-pill" data-i18n="zoomHint">Click to enlarge</span>
+                </button>
+              </div>
+            </div>
+            <figcaption><strong data-i18n="s1Title">Staging &amp; diffs</strong><span data-i18n="s1Desc">Per-hunk staging with per-word highlighting and a commit box.</span></figcaption>
+          </figure>
+
+          <figure class="screen-figure">
+            <div class="breeze-window">
+              <div class="breeze-titlebar">
+                <div class="titlebar-left"><img src="assets/octano.svg" alt="" width="16" height="16" /><span class="titlebar-text" data-i18n="winHistory">Octano — History</span></div>
+                <div class="titlebar-buttons" aria-hidden="true"><span class="win-ctl"></span><span class="win-ctl"></span><span class="win-ctl win-close"></span></div>
+              </div>
+              <div class="breeze-viewport">
+                <button type="button" class="viewport-zoom" title="Enlarge screenshot" aria-label="Enlarge screenshot">
+                  <img data-shot="history" src="screenshots/history.png" width="1180" height="740" loading="lazy" alt="The commit history graph with authors, dates and refs" />
+                  <span class="zoom-pill" data-i18n="zoomHint">Click to enlarge</span>
+                </button>
+              </div>
+            </div>
+            <figcaption><strong data-i18n="s2Title">History graph</strong><span data-i18n="s2Desc">Authors, dates and refs; open a commit to see its diff.</span></figcaption>
+          </figure>
+
+          <figure class="screen-figure">
+            <div class="breeze-window">
+              <div class="breeze-titlebar">
+                <div class="titlebar-left"><img src="assets/octano.svg" alt="" width="16" height="16" /><span class="titlebar-text" data-i18n="winTerminal">Octano — Terminal</span></div>
+                <div class="titlebar-buttons" aria-hidden="true"><span class="win-ctl"></span><span class="win-ctl"></span><span class="win-ctl win-close"></span></div>
+              </div>
+              <div class="breeze-viewport">
+                <button type="button" class="viewport-zoom" title="Enlarge screenshot" aria-label="Enlarge screenshot">
+                  <img data-shot="terminal" src="screenshots/terminal.png" width="1180" height="740" loading="lazy" alt="The integrated terminal inside Octano" />
+                  <span class="zoom-pill" data-i18n="zoomHint">Click to enlarge</span>
+                </button>
+              </div>
+            </div>
+            <figcaption><strong data-i18n="s3Title">Integrated terminal</strong><span data-i18n="s3Desc">A real shell in the window for anything the panels do not cover.</span></figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Compatibility Section -->
+    <section id="compatibility" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="compatEyebrow">Compatibility</span>
+          <h2 data-i18n="compatTitle">Made for Plasma on Linux</h2>
+        </div>
+
+        <div class="compat-table-wrap">
+          <table class="compat-table">
+            <thead>
+              <tr>
+                <th data-i18n="cColComponent">Layer / Integration</th>
+                <th data-i18n="cColDetails">Support</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong data-i18n="cRowDesktopLabel">Desktop</strong></td>
+                <td data-i18n="cRowDesktop">KDE Plasma with Breeze and your colour scheme. Runs on other desktops too, following the active Qt theme.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowToolkitLabel">Toolkit</strong></td>
+                <td data-i18n-html="cRowToolkitVal">Python &ge; 3.10 and <code>PySide6</code> (Qt 6). No compiler needed.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowToolsLabel">Tools</strong></td>
+                <td data-i18n-html="cRowToolsVal"><code>git</code> for everything local; the GitHub CLI (<code>gh</code>) is optional and only needed for the GitHub tab.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowDistroLabel">Distributions</strong></td>
+                <td data-i18n="cRowDistroVal">Any Linux with Python 3.10+ and PySide6. The installer sets it up for your user with no sudo, adding a desktop entry and icon.</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowLangLabel">Languages</strong></td>
+                <td data-i18n-html="cRowLangVal">Follows the system language: English and Brazilian Portuguese (<code>pt_BR</code>).</td>
+              </tr>
+              <tr>
+                <td><strong data-i18n="cRowLicLabel">License</strong></td>
+                <td data-i18n-html="cRowLicVal">Free and open source under the <strong>MIT</strong> license — use, study, change and share.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Install Section -->
+    <section id="install" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow" data-i18n="instEyebrow">Install</span>
+          <h2 data-i18n="instTitle">Get Octano for your system</h2>
+          <p data-i18n="instSub">
+            Octano is a Python/PySide6 app. Pick the installer, an isolated pipx install, or run it straight from the source.
+          </p>
+        </div>
+
+        <div class="install-box">
+          <div class="install-tabs" role="tablist" aria-label="Install methods">
+            <button type="button" role="tab" aria-selected="true" class="inst-tab active" data-install="script" data-i18n="tabInstaller">Installer (recommended)</button>
+            <button type="button" role="tab" aria-selected="false" class="inst-tab" data-install="pipx">pipx</button>
+            <button type="button" role="tab" aria-selected="false" class="inst-tab" data-install="source" data-i18n="tabSource">From source</button>
+          </div>
+
+          <div class="install-pane active" id="pane-script">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="scriptTitle">install.sh (per-user, no sudo)</h3>
+                <p data-i18n-html="scriptNote">Clones the repository and runs <code>install.sh</code>, which installs Octano for your user (via pipx or pip), then adds the <code>octano</code> command, a desktop entry and an icon. It <strong>never runs sudo</strong>. Needs Python 3.10+ and PySide6.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-script">git clone https://github.com/MarleyS439/octano.git
+cd octano
+./install.sh</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-script" data-i18n="btnCopy">Copy</button>
+            </div>
+            <p class="pane-foot" data-i18n-html="scriptFoot">Remove it later with <code>./uninstall.sh</code>.</p>
+          </div>
+
+          <div class="install-pane" id="pane-pipx">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="pipxTitle">Isolated install with pipx</h3>
+                <p data-i18n-html="pipxNote">Installs Octano and its dependencies in an isolated environment and puts the <code>octano</code> command on your <code>PATH</code>. Run <code>octano</code>, or <code>octano doctor</code> to check git and gh.</p>
+              </div>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-pipx">pipx install git+https://github.com/MarleyS439/octano.git
+octano</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-pipx" data-i18n="btnCopy">Copy</button>
+            </div>
+            <p class="pane-foot" data-i18n-html="pipxFoot">No pipx? <code>python3 -m pip install --user pipx</code> first, or use <code>pip install --user git+…</code>.</p>
+          </div>
+
+          <div class="install-pane" id="pane-source">
+            <div class="pane-head">
+              <div>
+                <h3 data-i18n="srcTitle">Run from source</h3>
+                <p data-i18n="srcNote">With PySide6 available (from your distribution or pip), clone and run Octano directly — handy for development.</p>
+              </div>
+              <a href="https://github.com/MarleyS439/octano#readme" target="_blank" rel="noopener noreferrer" class="breeze-btn breeze-btn-secondary" data-i18n="btnReadme">Read the README</a>
+            </div>
+            <div class="code-wrap">
+              <pre><code id="cmd-source">git clone https://github.com/MarleyS439/octano.git
+cd octano
+python3 run.py   # or: python3 -m gitgh</code></pre>
+              <button type="button" class="copy-btn" data-copy="cmd-source" data-i18n="btnCopy">Copy</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="plasma-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/octano.svg" alt="Octano" width="24" height="24" />
+        <span><strong>Octano</strong> · &copy; 2026 MarleyS439 · <span data-i18n="footLicense">MIT, free and open source</span></span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/MarleyS439/octano" target="_blank" rel="noopener noreferrer" data-i18n="footRepo">Repository</a>
+        <a href="https://github.com/MarleyS439/octano/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://github.com/MarleyS439/octano/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+        <a href="https://github.com/MarleyS439/octano/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footLicenseLink">License</a>
+        <a href="https://marleys439.github.io/" data-i18n="footApps">All apps</a>
+      </div>
+      <p class="footer-note" data-i18n="footNote">Octano is an independent project, not made by KDE or GitHub, Inc. KDE® and Plasma® are trademarks of KDE e.V. GitHub® is a trademark of GitHub, Inc.</p>
+    </div>
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="lightbox" class="lightbox" hidden role="dialog" aria-modal="true" aria-label="Enlarged screenshot">
+    <button type="button" id="lightboxClose" class="lightbox-close" aria-label="Close">&times;</button>
+    <img id="lightboxImg" src="" alt="" />
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
