@@ -6,7 +6,7 @@ import os
 from typing import Optional
 
 from PySide6.QtCore import Qt, QEvent, QSettings, QTimer
-from PySide6.QtGui import QAction, QKeySequence, QPalette
+from PySide6.QtGui import QAction, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
@@ -121,51 +121,9 @@ class MainWindow(QMainWindow):
         cv = QVBoxLayout(container)
         cv.setContentsMargins(0, 0, 0, 0)
         cv.setSpacing(0)
-        cv.addWidget(self._build_repo_header())
         cv.addWidget(self._build_conflict_banner())
         cv.addWidget(self.tabs, 1)
         self.setCentralWidget(container)
-
-    def _build_repo_header(self) -> QFrame:
-        """Faixa no topo indicando, em destaque, o repositório aberto."""
-        self.repo_header = QFrame()
-        self.repo_header.setObjectName("repoHeader")
-        h = QHBoxLayout(self.repo_header)
-        h.setContentsMargins(12, 7, 12, 7)
-        h.setSpacing(10)
-        self.repo_icon = QLabel()
-        self.repo_icon.setPixmap(icon("folder-git", "folder").pixmap(22, 22))
-        h.addWidget(self.repo_icon)
-        self.repo_title_lbl = QLabel(t("Nenhum repositório aberto"))
-        self.repo_title_lbl.setStyleSheet("font-size: 15px; font-weight: bold;")
-        h.addWidget(self.repo_title_lbl)
-        self.repo_branch_lbl = QLabel("")
-        self.repo_branch_lbl.setVisible(False)
-        h.addWidget(self.repo_branch_lbl)
-        h.addStretch(1)
-        self.repo_path_lbl = QLabel("")
-        h.addWidget(self.repo_path_lbl)
-        self._style_repo_header()
-        return self.repo_header
-
-    def _style_repo_header(self) -> None:
-        """Aplica cores derivadas da paleta atual (robusto a troca de tema)."""
-        pal = self.palette()
-        hi = pal.color(QPalette.ColorRole.Highlight)
-        fg = pal.color(QPalette.ColorRole.WindowText)
-        rgb_hi = f"{hi.red()}, {hi.green()}, {hi.blue()}"
-        rgb_fg = f"{fg.red()}, {fg.green()}, {fg.blue()}"
-        self.repo_header.setStyleSheet(
-            f"#repoHeader {{ background: rgba({rgb_hi}, 26); "
-            f"border-bottom: 1px solid rgba({rgb_hi}, 90); }}")
-        # Chip do branch: texto na cor do texto da janela (sempre contrasta),
-        # com preenchimento e borda discretos do mesmo tom.
-        self.repo_branch_lbl.setStyleSheet(
-            f"color: {fg.name()}; font-weight: 600; padding: 1px 9px; "
-            f"background: rgba({rgb_fg}, 28); "
-            f"border: 1px solid rgba({rgb_fg}, 72); border-radius: 9px;")
-        self.repo_path_lbl.setStyleSheet(
-            f"color: {status_color('muted').name()}; font-size: 11px;")
 
     def _build_conflict_banner(self) -> QFrame:
         warn = status_color("warn")
@@ -476,10 +434,25 @@ class MainWindow(QMainWindow):
 
     def _build_statusbar(self) -> None:
         sb = self.statusBar()
-        self.repo_label = QLabel("Nenhum repositório aberto")
+        self._current_branch_name = ""
+        self.repo_label = QLabel(t("Nenhum repositório aberto"))
         self.repo_label.setStyleSheet("font-weight: bold;")
         sb.addWidget(self.repo_label)
+
+        # Branch no rodapé, com botão para trocar de ramo.
+        self.branch_btn = QToolButton()
+        self.branch_btn.setText("⎇ —")
+        self.branch_btn.setAutoRaise(True)
+        self.branch_btn.setEnabled(False)
+        self.branch_btn.setToolTip(t("Trocar de branch"))
+        self.branch_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.branch_menu = QMenu(self.branch_btn)
+        self.branch_menu.aboutToShow.connect(self._populate_branch_menu)
+        self.branch_btn.setMenu(self.branch_menu)
+        sb.addWidget(self.branch_btn)
+
         self.branch_label = QLabel("")
+        self.branch_label.setStyleSheet(f"color: {status_color('muted').name()};")
         sb.addWidget(self.branch_label)
         self.busy_label = QLabel("")
         self.busy_label.setStyleSheet(f"color: {status_color('accent').name()};")
@@ -489,6 +462,41 @@ class MainWindow(QMainWindow):
         self.spinner.setMaximumWidth(140)
         self.spinner.setVisible(False)
         sb.addPermanentWidget(self.spinner)
+
+    def _populate_branch_menu(self) -> None:
+        """Monta o menu de troca de branch a partir dos ramos locais."""
+        self.branch_menu.clear()
+        if not self.state.has_repo:
+            return
+        try:
+            local, _remote = self.state.git.branches()
+        except Exception:
+            local = []
+        current = self._current_branch_name
+        if not local:
+            a = self.branch_menu.addAction(t("(sem ramos locais)"))
+            a.setEnabled(False)
+        for b in local:
+            a = self.branch_menu.addAction(f"⎇ {b.name}")
+            a.setCheckable(True)
+            if b.name == current:
+                a.setChecked(True)
+                a.setEnabled(False)
+            else:
+                a.triggered.connect(
+                    lambda _c=False, name=b.name: self._switch_branch(name))
+        self.branch_menu.addSeparator()
+        manage = self.branch_menu.addAction(t("Gerenciar ramos…"))
+        manage.triggered.connect(
+            lambda: self.tabs.setCurrentWidget(self.branch_panel))
+
+    def _switch_branch(self, name: str) -> None:
+        """Faz checkout do branch escolhido no rodapé."""
+        git = self.state.git
+        self.state.run_mutation(
+            lambda: git.checkout(name),
+            success_msg=f"{t('Checkout')}: {name}",
+            busy_msg=t("Trocando de branch…"))
 
     def _connect_state(self) -> None:
         self.state.repo_opened.connect(self._on_repo_opened)
@@ -556,10 +564,6 @@ class MainWindow(QMainWindow):
         name = os.path.basename(root) or root
         self.repo_label.setText(name)
         self.repo_label.setToolTip(root)
-        self.repo_title_lbl.setText(name)
-        self.repo_title_lbl.setToolTip(root)
-        self.repo_path_lbl.setText(root)
-        self.repo_path_lbl.setToolTip(root)
         self.setWindowTitle(f"{name} — Octano")
         if getattr(self, "_editors", None) is not None:
             self.editor_btn.setEnabled(True)
@@ -589,20 +593,18 @@ class MainWindow(QMainWindow):
             return s
 
         def done(s):
-            txt = f"  ⎇ {s.branch or '(detached)'}"
+            self._current_branch_name = s.branch or ""
+            self.branch_btn.setText(f"⎇ {s.branch or '(detached)'}")
+            self.branch_btn.setEnabled(True)
+            extras = []
             if s.upstream:
-                tr = []
                 if s.ahead:
-                    tr.append(f"↑{s.ahead}")
+                    extras.append(f"↑{s.ahead}")
                 if s.behind:
-                    tr.append(f"↓{s.behind}")
-                if tr:
-                    txt += "  " + " ".join(tr)
+                    extras.append(f"↓{s.behind}")
             if s.files:
-                txt += f"  ·  {len(s.files)} {t('alteração(ões)')}"
-            self.branch_label.setText(txt)
-            self.repo_branch_lbl.setText(f"⎇ {s.branch or '(detached)'}")
-            self.repo_branch_lbl.setVisible(True)
+                extras.append(f"{len(s.files)} {t('alteração(ões)')}")
+            self.branch_label.setText(("  ·  ".join(extras)) if extras else "")
             self._update_conflict_banner(len(s.conflicted))
 
         self.state.run(work, on_done=done)
@@ -862,7 +864,6 @@ class MainWindow(QMainWindow):
         if event.type() == QEvent.Type.ApplicationPaletteChange:
             self.status_panel.diff.refresh_palette()
             self.history_panel.diff.refresh_palette()
-            self._style_repo_header()
         super().changeEvent(event)
 
     def closeEvent(self, event) -> None:  # noqa: N802 - API Qt

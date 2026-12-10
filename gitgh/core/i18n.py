@@ -259,6 +259,10 @@ _EN: dict[str, str] = {
     "Novo push": "New push", "Workflow iniciado": "Workflow started",
     "recebeu um push.": "received a push.", "concluído": "completed",
     "Novos commits": "New commits", "Abrir janela": "Open window",
+    "Trocar de branch": "Switch branch",
+    "(sem ramos locais)": "(no local branches)",
+    "Gerenciar ramos…": "Manage branches…",
+    "Trocando de branch…": "Switching branch…",
     "Avisar sobre novos commits (repositórios recentes)":
         "Notify about new commits (recent repositories)",
     "Notificações desativadas.": "Notifications disabled.",
