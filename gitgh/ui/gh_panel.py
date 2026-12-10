@@ -414,7 +414,7 @@ class GhPanel(QWidget):
         gh = self.state.gh
 
         def prep():
-            branch = git.current_branch()
+            branch = git.current_branch_name()
             default = git.config_get("init.defaultBranch") or "main"
             return branch, default
 
@@ -531,7 +531,7 @@ class GhPanel(QWidget):
             self.run_table.setItem(row, 2, QTableWidgetItem(r.get("displayTitle", "")))
             self.run_table.setItem(row, 3, QTableWidgetItem(r.get("headBranch", "")))
             self.run_table.setItem(row, 4, QTableWidgetItem(r.get("event", "")))
-            self.run_table.setItem(row, 5, QTableWidgetItem(r.get("createdAt", "")[:19].replace("T", " ")))
+            self.run_table.setItem(row, 5, QTableWidgetItem((r.get("createdAt") or "")[:19].replace("T", " ")))
 
     @staticmethod
     def _run_icon(r: dict) -> str:

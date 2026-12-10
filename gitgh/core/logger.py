@@ -9,12 +9,25 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from datetime import datetime
 from typing import Optional
 
 from PySide6.QtCore import QObject, QStandardPaths, Signal
 
 from .runner import CommandResult
+
+
+_SECRET_RE = re.compile(
+    r"gh[pousr]_[A-Za-z0-9]{16,}"              # tokens clássicos do GitHub
+    r"|github_pat_[A-Za-z0-9_]{16,}"           # PAT fine-grained
+    r"|(?<=://)[^\s/:@]+:[^\s/@]+(?=@)",        # user:senha embutidos numa URL
+)
+
+
+def _redact(text: str) -> str:
+    """Mascara segredos (tokens, credenciais em URL) antes de persistir."""
+    return _SECRET_RE.sub("«oculto»", text)
 
 
 def _data_dir() -> str:
@@ -39,7 +52,10 @@ class SessionLog(QObject):
         self.log_path = os.path.join(self.log_dir, f"session-{stamp}.log")
         self._fh = None
         try:
-            self._fh = open(self.log_path, "a", encoding="utf-8")
+            # 0600: o log pode conter caminhos e saída de comandos; só o dono lê.
+            fd = os.open(self.log_path,
+                         os.O_CREAT | os.O_WRONLY | os.O_APPEND, 0o600)
+            self._fh = os.fdopen(fd, "a", encoding="utf-8")
             self._write_header()
         except OSError:
             self._fh = None
@@ -58,10 +74,10 @@ class SessionLog(QObject):
                 status = "OK" if result.ok else f"FALHA({result.returncode})"
                 self._fh.write(
                     f"\n[{ts}] ({result.duration:.2f}s) {status} cwd={result.cwd}\n"
-                    f"$ {result.display}\n"
+                    f"$ {_redact(result.display)}\n"
                 )
                 if result.output:
-                    self._fh.write(result.output + "\n")
+                    self._fh.write(_redact(result.output) + "\n")
                 self._fh.flush()
             except (OSError, ValueError):
                 pass
@@ -74,9 +90,9 @@ class SessionLog(QObject):
             for r in self.entries:
                 ts = r.started_at.strftime("%Y-%m-%d %H:%M:%S")
                 status = "OK" if r.ok else f"FALHA({r.returncode})"
-                fh.write(f"[{ts}] ({r.duration:.2f}s) {status}\n$ {r.display}\n")
+                fh.write(f"[{ts}] ({r.duration:.2f}s) {status}\n$ {_redact(r.display)}\n")
                 if r.output:
-                    fh.write(r.output + "\n")
+                    fh.write(_redact(r.output) + "\n")
                 fh.write("\n")
 
     def close(self) -> None:

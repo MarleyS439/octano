@@ -73,6 +73,7 @@ class CommandRunner(QObject):
         timeout: Optional[float] = 120.0,
         env: Optional[dict] = None,
         check: bool = False,
+        sensitive: bool = False,
     ) -> CommandResult:
         """Executa ``args`` e devolve um :class:`CommandResult`.
 
@@ -150,11 +151,14 @@ class CommandRunner(QObject):
                 error=str(exc),
             )
 
-        try:
-            self.command_logged.emit(result)
-        except RuntimeError:
-            # O objeto Qt pode ter sido destruído durante o shutdown.
-            pass
+        # Comandos sensíveis (ex.: leitura de token) não são registrados, para
+        # o segredo nunca chegar ao log de sessão nem ao painel de registro.
+        if not sensitive:
+            try:
+                self.command_logged.emit(result)
+            except RuntimeError:
+                # O objeto Qt pode ter sido destruído durante o shutdown.
+                pass
 
         if check and not result.ok:
             raise CommandError(result)

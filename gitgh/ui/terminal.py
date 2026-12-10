@@ -46,7 +46,9 @@ _COMPLETIONS = [
     "clear", "ls", "cd ",
 ]
 
-_URL_RE = re.compile(r"(?:https?|ftp|file)://[^\s'\"<>()\[\]{}]+")
+# Só http(s): não transformar em link clicável esquemas como file:// ou ftp://,
+# que poderiam abrir um arquivo local a partir da saída de um comando.
+_URL_RE = re.compile(r"https?://[^\s'\"<>()\[\]{}]+")
 
 
 class TerminalOutput(QPlainTextEdit):

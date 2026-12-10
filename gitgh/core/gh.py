@@ -192,7 +192,9 @@ class Gh:
         return self._run(["auth", "logout", "--hostname", host], check=True)
 
     def auth_token(self, host: str = "github.com") -> str:
-        res = self._run(["auth", "token", "--hostname", host])
+        # sensitive=True: o stdout é o PAT; não pode chegar ao log de sessão.
+        res = self.runner.run(["gh", "auth", "token", "--hostname", host],
+                              cwd=self.cwd, sensitive=True)
         return res.stdout.strip() if res.ok else ""
 
     def browse(self, target: str = "") -> CommandResult:

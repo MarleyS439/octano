@@ -19,12 +19,18 @@ class FileStatus:
 
     @property
     def is_staged(self) -> bool:
+        # Arquivo em conflito é uma categoria à parte (não é "preparado").
+        if self.is_conflicted:
+            return False
         return not self.untracked and not self.ignored and self.x not in (".", " ")
 
     @property
     def is_unstaged(self) -> bool:
         if self.untracked:
             return True
+        # Arquivo em conflito é uma categoria à parte (não é "modificado").
+        if self.is_conflicted:
+            return False
         return self.y not in (".", " ")
 
     @property

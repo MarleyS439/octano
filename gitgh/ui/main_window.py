@@ -655,7 +655,7 @@ class MainWindow(QMainWindow):
             def work():
                 s = git.status()
                 up = not s.upstream
-                branch = git.current_branch() if up else ""
+                branch = git.current_branch_name() if up else ""
                 return git.push(set_upstream=up, force_lease=force, branch=branch)
 
             self.state.run_mutation(work, t("Push enviado."), t("Enviando…"))
@@ -826,7 +826,8 @@ class MainWindow(QMainWindow):
         for p in self.state.project_store.recent():
             if not os.path.isdir(p["path"]):
                 continue
-            self.recent_combo.addItem(f"{p['name']}  ({_tilde_path(p['path'])})", p["path"])
+            name = p.get("name") or os.path.basename(p["path"].rstrip("/")) or p["path"]
+            self.recent_combo.addItem(f"{name}  ({_tilde_path(p['path'])})", p["path"])
         self._select_current_recent()
         self.recent_combo.blockSignals(False)
         if hasattr(self, "recent_menu"):

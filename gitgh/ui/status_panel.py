@@ -371,7 +371,7 @@ class StatusPanel(QWidget):
                 git.stage_all()
             git.commit(message, amend=amend, signoff=signoff, no_verify=no_verify)
             if push:
-                branch = git.current_branch()
+                branch = git.current_branch_name()
                 status = git.status()
                 set_upstream = not status.upstream
                 git.push(set_upstream=set_upstream, branch=branch if set_upstream else "")

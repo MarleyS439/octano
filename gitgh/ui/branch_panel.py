@@ -226,7 +226,7 @@ class BranchPanel(QWidget):
     def _push_branch(self, b: BranchInfo, upstream: bool = False) -> None:
         git = self.state.git
         self.state.run_mutation(
-            lambda: git.push(set_upstream=upstream, branch=b.name if upstream else ""),
+            lambda: git.push(set_upstream=upstream, branch=b.name),
             success_msg=f"Push de {b.name} enviado.", busy_msg="Enviando push…")
 
     def _delete_branch(self, name: str, force: bool) -> None:

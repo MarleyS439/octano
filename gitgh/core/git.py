@@ -8,10 +8,27 @@ Métodos de consulta devolvem modelos; métodos de mutação devolvem
 from __future__ import annotations
 
 import os
+import re
 from typing import Optional, Sequence
 
 from .models import BranchInfo, Commit, FileStatus, Remote, RepoStatus, Stash
 from .runner import CommandError, CommandResult, CommandRunner
+
+
+# Esquemas de clone permitidos: redes conhecidas ou forma scp ([user@]host:caminho).
+# Rejeita de propósito transportes perigosos como ``ext::``/``fd::`` (que executam
+# comandos) e caminhos locais ambíguos.
+_CLONE_URL_RE = re.compile(
+    r"^(?:https?|ssh|git|ftps?)://"        # esquemas de rede permitidos
+    r"|^[\w.+-]+@[\w.-]+:",                 # scp-like: user@host:caminho
+    re.IGNORECASE,
+)
+
+
+def _reject_dash(value: str, what: str = "nome") -> None:
+    """Impede que um valor comece com '-' e vire uma flag do git."""
+    if value.startswith("-"):
+        raise ValueError(f"{what} inválido: não pode começar com '-'.")
 
 # Formato estável para parsing de log (separadores de unidade/registro ASCII).
 _US = "\x1f"  # separa campos
@@ -46,6 +63,15 @@ class Git:
             return res.stdout.strip()
         res = self._run(["rev-parse", "--short", "HEAD"])
         return f"(detached {res.stdout.strip()})" if res.ok else "(sem HEAD)"
+
+    def current_branch_name(self) -> str:
+        """Nome real da branch atual, ou "" se HEAD destacado/sem HEAD.
+
+        Ao contrário de :meth:`current_branch`, nunca devolve um rótulo de
+        exibição — é seguro usar como ref em push/PR.
+        """
+        res = self._run(["symbolic-ref", "--quiet", "--short", "HEAD"])
+        return res.stdout.strip() if res.ok else ""
 
     def status(self) -> RepoStatus:
         # --untracked-files=all lista cada arquivo novo individualmente, em vez
@@ -351,6 +377,7 @@ class Git:
         return self._run(args, check=True, timeout=300)
 
     def checkout(self, ref: str) -> CommandResult:
+        _reject_dash(ref, "ref")
         return self._run(["checkout", ref], check=True, timeout=300)
 
     def checkout_paths(self, paths: Sequence[str], rev: str = "HEAD") -> CommandResult:
@@ -358,6 +385,7 @@ class Git:
 
     def create_branch(self, name: str, start: Optional[str] = None,
                       checkout: bool = True) -> CommandResult:
+        _reject_dash(name, "nome de branch")
         if checkout:
             args = ["checkout", "-b", name]
         else:
@@ -370,6 +398,7 @@ class Git:
         return self._run(["branch", "-D" if force else "-d", name], check=True)
 
     def rename_branch(self, old: str, new: str) -> CommandResult:
+        _reject_dash(new, "nome de branch")
         return self._run(["branch", "-m", old, new], check=True)
 
     def delete_remote_branch(self, remote: str, name: str) -> CommandResult:
@@ -405,6 +434,7 @@ class Git:
         return self._run(["reset", f"--{mode}", rev], check=True, timeout=300)
 
     def tag_create(self, name: str, rev: str = "HEAD", message: Optional[str] = None) -> CommandResult:
+        _reject_dash(name, "nome de tag")
         args = ["tag"]
         if message:
             args += ["-a", name, "-m", message]
@@ -473,5 +503,13 @@ class Git:
         return self.runner.run(["git", "init", path], cwd=os.path.dirname(path) or ".", check=True)
 
     def clone(self, url: str, dest: str) -> CommandResult:
-        return self.runner.run(["git", "clone", url, dest], cwd=os.path.dirname(dest) or ".",
-                               check=True, timeout=1800)
+        url = (url or "").strip()
+        if url.startswith("-") or not _CLONE_URL_RE.match(url):
+            raise ValueError(
+                "URL de clone inválida ou com esquema não permitido. "
+                "Use https://, ssh:// ou git@host:caminho.")
+        return self.runner.run(
+            ["git", "clone", "--", url, dest], cwd=os.path.dirname(dest) or ".",
+            check=True, timeout=1800,
+            env={"GIT_ALLOW_PROTOCOL": "https:http:ssh:git:ftp:ftps",
+                 "GIT_PROTOCOL_FROM_USER": "0"})
