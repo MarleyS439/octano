@@ -6,7 +6,7 @@ import os
 import time
 from typing import Optional
 
-from PySide6.QtCore import Qt, QEvent, QSettings, QTimer
+from PySide6.QtCore import Qt, QEvent, QFileSystemWatcher, QSettings, QTimer
 from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
@@ -89,6 +89,7 @@ class MainWindow(QMainWindow):
         self._build_notifications()
         self._build_menu()
         self._build_statusbar()
+        self._init_auto_refresh()
         self._connect_state()
 
     # ------------------------------------------------------------- montagem
@@ -763,6 +764,7 @@ class MainWindow(QMainWindow):
         self.state.runner.command_logged.connect(self._on_command_logged)
         self.gh_panel.counts_changed.connect(self._on_gh_counts)
         self.state.repo_closed.connect(lambda: self._set_changes_badge(0))
+        self.state.repo_closed.connect(lambda: self._watch_repo(None))
 
     # ------------------------------------------------------------- repositório
     def _open_dialog(self) -> None:
@@ -827,6 +829,7 @@ class MainWindow(QMainWindow):
             self.editor_btn.setEnabled(True)
             self.editor_submenu.menuAction().setEnabled(True)
         self._select_current_recent()
+        self._watch_repo(root)
         self._update_header()
 
     def _on_repo_invalid(self, path: str) -> None:
@@ -844,6 +847,7 @@ class MainWindow(QMainWindow):
     def _update_header(self) -> None:
         if not self.state.has_repo:
             return
+        self._last_auto_refresh_ts = time.monotonic()
         git = self.state.git
 
         def work():
@@ -1312,10 +1316,58 @@ class MainWindow(QMainWindow):
             self.recent_menu.addAction(a)
 
     # ------------------------------------------------------------- sistema
+    def _init_auto_refresh(self) -> None:
+        """Observa alterações externas no repositório (.git) e ao focar a janela."""
+        self._fs_watcher = QFileSystemWatcher(self)
+        self._fs_watcher.fileChanged.connect(self._on_repo_fs_changed)
+        self._fs_watcher.directoryChanged.connect(self._on_repo_fs_changed)
+        self._auto_refresh_timer = QTimer(self)
+        self._auto_refresh_timer.setSingleShot(True)
+        self._auto_refresh_timer.setInterval(450)
+        self._auto_refresh_timer.timeout.connect(self._run_auto_refresh)
+        self._last_auto_refresh_ts = 0.0
+
+    def _watch_repo(self, root: Optional[str]) -> None:
+        files = self._fs_watcher.files()
+        if files:
+            self._fs_watcher.removePaths(files)
+        dirs = self._fs_watcher.directories()
+        if dirs:
+            self._fs_watcher.removePaths(dirs)
+        if not root:
+            return
+        git_dir = os.path.join(root, ".git")
+        if os.path.isdir(git_dir):
+            for d in (git_dir, os.path.join(git_dir, "refs", "heads")):
+                if os.path.isdir(d):
+                    self._fs_watcher.addPath(d)
+            for f in (os.path.join(git_dir, "HEAD"), os.path.join(git_dir, "index")):
+                if os.path.isfile(f):
+                    self._fs_watcher.addPath(f)
+
+    def _on_repo_fs_changed(self, _path: str) -> None:
+        if (time.monotonic() - self._last_auto_refresh_ts) < 1.0:
+            return
+        self._schedule_auto_refresh()
+
+    def _schedule_auto_refresh(self) -> None:
+        if self.state.has_repo:
+            self._auto_refresh_timer.start()
+
+    def _run_auto_refresh(self) -> None:
+        if not self.state.has_repo:
+            return
+        self._last_auto_refresh_ts = time.monotonic()
+        self._watch_repo(self.state.repo_root)
+        self.state.refresh_requested.emit()
+
     def changeEvent(self, event: QEvent) -> None:  # noqa: N802 - API Qt
         if event.type() == QEvent.Type.ApplicationPaletteChange:
             self.status_panel.diff.refresh_palette()
             self.history_panel.diff.refresh_palette()
+        elif event.type() == QEvent.Type.WindowActivate and self.state.has_repo:
+            if (time.monotonic() - self._last_auto_refresh_ts) >= 1.5:
+                self._schedule_auto_refresh()
         super().changeEvent(event)
 
     def _toggle_tray_on_close(self, on: bool) -> None:
