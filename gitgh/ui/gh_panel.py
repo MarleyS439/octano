@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+from datetime import datetime
 from typing import Optional
 
 from PySide6.QtCore import Qt, QUrl, Signal
@@ -17,6 +18,25 @@ from ..core.i18n import t
 from ..core.state import AppState
 from .theme import open_url, setup_resizable_columns, status_color
 from .widgets import LinkedTextOutput, set_tab_badge
+
+
+class _RunSortItem(QTableWidgetItem):
+    """Item da coluna de estado da execução com chave de ordenação própria.
+
+    Ordena por (em-andamento primeiro, depois mais recente), de modo que o sort
+    padrão (coluna 0 ascendente) deixe o workflow em progresso no topo — sem
+    perder a ordenação por clique nas demais colunas.
+    """
+
+    def __init__(self, text: str, key) -> None:
+        super().__init__(text)
+        self._key = key
+
+    def __lt__(self, other) -> bool:  # noqa: N802 - API Qt
+        try:
+            return self._key < other._key
+        except AttributeError:
+            return super().__lt__(other)
 
 
 def _login(obj) -> str:
@@ -125,6 +145,7 @@ class GhPanel(QWidget):
         self._n_pr = 0
         self._n_issue = 0
         self._n_run = 0
+        self._run_sorted_by_user = False
         self._build()
         self.state.repo_opened.connect(lambda _p: self.reload())
         self.state.refresh_requested.connect(self.reload)
@@ -204,6 +225,7 @@ class GhPanel(QWidget):
         splitter.addWidget(detail)
         splitter.setSizes([280, 320])
         v.addWidget(splitter, 1)
+        self._update_pr_buttons()
         return w
 
     # ------------------------------------------------------------ Issue tab
@@ -253,6 +275,7 @@ class GhPanel(QWidget):
         splitter.addWidget(detail)
         splitter.setSizes([280, 320])
         v.addWidget(splitter, 1)
+        self._update_issue_buttons()
         return w
 
     # ------------------------------------------------------------- Runs tab
@@ -273,6 +296,8 @@ class GhPanel(QWidget):
         self._init_table(self.run_table, stretch_col=2,
                          widths=[110, 150, 0, 140, 110, 150])
         self.run_table.itemSelectionChanged.connect(self._on_run_select)
+        self.run_table.horizontalHeader().sectionClicked.connect(
+            lambda _c: setattr(self, "_run_sorted_by_user", True))
         splitter.addWidget(self.run_table)
 
         detail = QWidget()
@@ -302,6 +327,7 @@ class GhPanel(QWidget):
         splitter.addWidget(detail)
         splitter.setSizes([280, 320])
         v.addWidget(splitter, 1)
+        self._update_run_buttons()
         return w
 
     # ------------------------------------------------------------- Repo tab
@@ -385,8 +411,10 @@ class GhPanel(QWidget):
         self._n_pr = sum(1 for pr in prs if str(pr.get("state", "")).upper() == "OPEN")
         self._set_subtab_badge(0, "Pull Requests", self._n_pr)
         self._emit_counts()
+        self._update_pr_buttons()
 
     def _on_pr_select(self) -> None:
+        self._update_pr_buttons()
         pr = self._current_row(self.pr_table)
         if not pr:
             return
@@ -595,8 +623,10 @@ class GhPanel(QWidget):
         self._n_issue = sum(1 for it in issues if str(it.get("state", "")).upper() == "OPEN")
         self._set_subtab_badge(1, "Issues", self._n_issue)
         self._emit_counts()
+        self._update_issue_buttons()
 
     def _on_issue_select(self) -> None:
+        self._update_issue_buttons()
         it = self._current_row(self.issue_table)
         if not it:
             return
@@ -670,13 +700,21 @@ class GhPanel(QWidget):
         self._load_runs()
 
     def _fill_runs(self, runs: list) -> None:
+        runs = runs or []
+        prev = self._current_row(self.run_table)
+        prev_id = prev.get("databaseId") if prev else None
+
+        self.run_table.blockSignals(True)
         self.run_table.setSortingEnabled(False)
         self.run_table.setRowCount(0)
         for r in runs:
             row = self.run_table.rowCount()
             self.run_table.insertRow(row)
             concl = r.get("conclusion") or r.get("status") or ""
-            st = QTableWidgetItem(self._run_icon(r) + " " + concl)
+            # chave: em-andamento primeiro (rank 0), depois mais recente no topo.
+            rank = 0 if self._is_active(r) else 1
+            st = _RunSortItem(self._run_icon(r) + " " + concl,
+                              (rank, -self._run_time(r)))
             st.setData(Qt.ItemDataRole.UserRole, r)
             st.setForeground(QBrush(self._run_color(r)))
             self.run_table.setItem(row, 0, st)
@@ -686,10 +724,43 @@ class GhPanel(QWidget):
             self.run_table.setItem(row, 4, QTableWidgetItem(r.get("event", "")))
             self.run_table.setItem(row, 5, QTableWidgetItem((r.get("createdAt") or "")[:19].replace("T", " ")))
         self.run_table.setSortingEnabled(True)
-        active = {"queued", "in_progress", "waiting", "requested", "pending"}
-        self._n_run = sum(1 for r in runs if str(r.get("status", "")).lower() in active)
+        # Enquanto o usuário não escolher uma coluna, força o padrão: em-progresso
+        # no topo e, depois, as mais recentes (coluna 0 ascendente + chave custom).
+        if not self._run_sorted_by_user:
+            self.run_table.sortItems(0, Qt.SortOrder.AscendingOrder)
+        self.run_table.blockSignals(False)
+
+        self._n_run = sum(1 for r in runs if self._is_active(r))
         self._set_subtab_badge(2, "Workflows", self._n_run)
         self._emit_counts()
+        # Após a ordenação, acha a linha a selecionar: mantém a seleção anterior
+        # ou cai no topo (execução em progresso). selectRow dispara _on_run_select,
+        # que já exibe o detalhe na tela.
+        target = 0
+        if prev_id is not None:
+            for row in range(self.run_table.rowCount()):
+                r = self.run_table.item(row, 0).data(Qt.ItemDataRole.UserRole)
+                if r and r.get("databaseId") == prev_id:
+                    target = row
+                    break
+        if self.run_table.rowCount():
+            self.run_table.selectRow(target)
+        else:
+            self.run_detail.clear()
+        self._update_run_buttons()
+
+    @staticmethod
+    def _is_active(r: dict) -> bool:
+        return str(r.get("status", "")).lower() in (
+            "queued", "in_progress", "waiting", "requested", "pending")
+
+    @staticmethod
+    def _run_time(r: dict) -> float:
+        s = (r.get("createdAt") or "").replace("Z", "+00:00")
+        try:
+            return datetime.fromisoformat(s).timestamp()
+        except ValueError:
+            return 0.0
 
     @staticmethod
     def _run_icon(r: dict) -> str:
@@ -712,6 +783,7 @@ class GhPanel(QWidget):
         return status_color("muted")
 
     def _on_run_select(self) -> None:
+        self._update_run_buttons()
         r = self._current_row(self.run_table)
         if not r:
             return
@@ -802,6 +874,24 @@ class GhPanel(QWidget):
             f"privado: {'sim' if repo.get('isPrivate') else 'não'}</li>"
             f"<li><a href='{html.escape(repo.get('url',''))}'>{html.escape(repo.get('url',''))}</a></li>"
             f"</ul><h4>Autenticação</h4><pre>{auth}</pre>")
+
+    # ------------------------------------------------------- botões por seleção
+    def _update_pr_buttons(self) -> None:
+        on = self._current_row(self.pr_table) is not None
+        for b in (self.pr_checkout_btn, self.pr_merge_btn,
+                  self.pr_close_btn, self.pr_web_btn):
+            b.setEnabled(on)
+
+    def _update_issue_buttons(self) -> None:
+        on = self._current_row(self.issue_table) is not None
+        for b in (self.issue_close_btn, self.issue_web_btn):
+            b.setEnabled(on)
+
+    def _update_run_buttons(self) -> None:
+        on = self._current_row(self.run_table) is not None
+        for b in (self.run_log_btn, self.run_failed_btn, self.run_rerun_btn,
+                  self.run_cancel_btn, self.run_web_btn):
+            b.setEnabled(on)
 
     # ------------------------------------------------------------ utilitário
     @staticmethod
