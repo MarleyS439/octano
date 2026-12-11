@@ -24,24 +24,18 @@ from PySide6.QtWidgets import (
 from ..core.state import AppState
 from .theme import mono_font, open_url, status_color
 
-# Subcomandos git reconhecidos: digitar só "status" vira "git status".
-_GIT_SUBCOMMANDS = {
-    "status", "add", "commit", "push", "pull", "fetch", "log", "diff",
-    "branch", "switch", "checkout", "merge", "rebase", "stash", "reset",
-    "restore", "clone", "remote", "tag", "show", "revert", "cherry-pick",
-    "init", "blame", "config", "rm", "mv", "clean", "describe", "reflog",
-    "bisect", "worktree", "submodule",
-}
-
-# Sugestões de autocomplete para o campo de comando.
+# Sugestões de autocomplete para o campo de comando (comandos completos).
 _COMPLETIONS = [
-    "status", "add .", "add ", "commit -m \"\"", "commit --amend",
-    "push", "push -u origin ", "pull", "pull --rebase", "fetch",
-    "log --oneline --graph --decorate", "log -p", "diff", "diff --staged",
-    "branch", "branch -a", "switch ", "switch -c ", "checkout ",
-    "merge ", "rebase ", "rebase -i ", "stash", "stash pop", "stash list",
-    "reset --soft HEAD~1", "reset --hard HEAD~1", "restore ", "restore --staged ",
-    "remote -v", "tag", "show ", "revert ", "cherry-pick ", "reflog",
+    "git status", "git add .", "git add ", "git commit -m \"\"",
+    "git commit --amend", "git push", "git push -u origin ", "git pull",
+    "git pull --rebase", "git fetch",
+    "git log --oneline --graph --decorate", "git log -p", "git diff",
+    "git diff --staged", "git branch", "git branch -a", "git switch ",
+    "git switch -c ", "git checkout ", "git merge ", "git rebase ",
+    "git rebase -i ", "git stash", "git stash pop", "git stash list",
+    "git reset --soft HEAD~1", "git reset --hard HEAD~1", "git restore ",
+    "git restore --staged ", "git remote -v", "git tag", "git show ",
+    "git revert ", "git cherry-pick ", "git reflog",
     "gh pr create", "gh pr status", "gh pr list", "gh repo view --web",
     "clear", "ls", "cd ",
 ]
@@ -254,16 +248,16 @@ class TerminalPanel(QWidget):
 
         in_row = QHBoxLayout()
         in_row.setContentsMargins(6, 2, 6, 4)
-        self.prompt_lbl = QLabel("git ❯")
+        self.prompt_lbl = QLabel("$")
         self.prompt_lbl.setStyleSheet(f"color: {status_color('accent').name()}; font-weight: bold;")
-        self.prompt_lbl.setToolTip("Shell com atalho para git: digitar “status” executa "
-                                   "“git status”. Outros comandos (ls, cd, gh…) rodam normalmente.\n"
+        self.prompt_lbl.setToolTip("Shell interativo. Os comandos rodam como digitados "
+                                   "(git, gh, ls, cd…).\n"
                                    "Enter: executar · ↑/↓: histórico · Ctrl+C: interromper · "
                                    "Ctrl+D: EOF · Ctrl+L: limpar · clique direito: mais ações")
         self.input = QLineEdit()
         self.input.setFont(mono_font())
         self.input.setFrame(False)
-        self.input.setPlaceholderText("ex.: status  (vira “git status”) — ou qualquer comando do shell")
+        self.input.setPlaceholderText("digite um comando (git, gh, ls, cd…)")
         self.input.returnPressed.connect(self._send_line)
         self.input.installEventFilter(self)
 
@@ -419,17 +413,6 @@ class TerminalPanel(QWidget):
         self._master_fd = None
 
     # -------------------------------------------------------------- entrada
-    @staticmethod
-    def _with_git_prefix(raw: str) -> str:
-        """“status …” vira “git status …”; demais comandos passam intactos."""
-        s = raw.strip()
-        if not s:
-            return raw
-        first = s.split()[0]
-        if first in _GIT_SUBCOMMANDS:
-            return "git " + s
-        return raw
-
     def _send_line(self) -> None:
         if self._master_fd is None:
             return
@@ -437,7 +420,7 @@ class TerminalPanel(QWidget):
         if raw.strip():
             self._history.append(raw)
         self._hist_index = len(self._history)
-        self._send_raw(self._with_git_prefix(raw) + "\n")
+        self._send_raw(raw + "\n")  # roda o comando exatamente como digitado
         self.input.clear()
 
     def _send_raw(self, data: str) -> None:
