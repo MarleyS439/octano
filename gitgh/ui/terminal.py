@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..core.state import AppState
-from .theme import mono_font, status_color
+from .theme import mono_font, open_url, status_color
 
 # Subcomandos git reconhecidos: digitar só "status" vira "git status".
 _GIT_SUBCOMMANDS = {
@@ -103,7 +103,7 @@ class TerminalOutput(QPlainTextEdit):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             url = self._url_at(event.position().toPoint())
             if url:
-                QDesktopServices.openUrl(QUrl(url))
+                open_url(url)
                 return
         super().mousePressEvent(event)
 

@@ -503,6 +503,32 @@ class MainWindow(QMainWindow):
         """Abre a aba Histórico (usado após mesclar um PR)."""
         self.tabs.setCurrentWidget(self.history_panel)
 
+    # ----------------------------------------------- acompanhar CI após push
+    def _on_command_logged(self, result) -> None:
+        """Detecta um 'git push' bem-sucedido para acompanhar o workflow (CI)."""
+        args = list(getattr(result, "args", []) or [])
+        if (getattr(result, "ok", False) and len(args) >= 2
+                and args[0] == "git" and args[1] == "push"
+                and "--delete" not in args):
+            self._follow_workflow_after_push()
+
+    def _repo_has_workflows(self) -> bool:
+        root = self.state.repo_root
+        return bool(root and os.path.isdir(
+            os.path.join(root, ".github", "workflows")))
+
+    def _follow_workflow_after_push(self) -> None:
+        """Após um push, se o repo tem workflows, leva para a aba Workflows."""
+        if not self._repo_has_workflows() or not self.state.gh.installed():
+            return
+        self.tabs.setCurrentWidget(self.gh_panel)
+        self.gh_panel.show_runs()
+        self.state.status_message.emit(
+            t("Push enviado — acompanhe o workflow na aba Workflows."), 6000)
+        # O run demora alguns segundos para aparecer no GitHub; recarrega depois.
+        QTimer.singleShot(6000, self.gh_panel.reload_runs)
+        QTimer.singleShot(16000, self.gh_panel.reload_runs)
+
     def _connect_state(self) -> None:
         self.state.repo_opened.connect(self._on_repo_opened)
         self.state.repo_invalid.connect(self._on_repo_invalid)
@@ -510,6 +536,7 @@ class MainWindow(QMainWindow):
         self.state.busy_changed.connect(self._on_busy)
         self.state.status_message.connect(lambda t, ms: self.statusBar().showMessage(t, ms))
         self.state.error.connect(self._on_error)
+        self.state.runner.command_logged.connect(self._on_command_logged)
 
     # ------------------------------------------------------------- repositório
     def _open_dialog(self) -> None:

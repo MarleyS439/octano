@@ -114,6 +114,8 @@ _EN: dict[str, str] = {
     "Mostra o log apenas dos passos que falharam":
         "Shows the log of failed steps only",
     "Reexecutar": "Re-run", "Cancelar execução": "Cancel run",
+    "Push enviado — acompanhe o workflow na aba Workflows.":
+        "Push sent — follow the workflow in the Workflows tab.",
     "Status de autenticação atual:": "Current authentication status:",
     "Autenticar": "Authenticate", "Sair (logout)": "Sign out (logout)",
     "Atualizar status": "Refresh status", "Novo Pull Request": "New Pull Request",

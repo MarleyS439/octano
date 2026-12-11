@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from ..core.runner import CommandResult
 from ..core.state import AppState
 from .theme import mono_font, setup_resizable_columns, status_color
+from .widgets import LinkedTextOutput
 
 
 class _SortItem(QTableWidgetItem):
@@ -82,8 +83,7 @@ class LogPanel(QWidget):
         self.table.sortItems(0, Qt.SortOrder.AscendingOrder)
         splitter.addWidget(self.table)
 
-        self.detail = QPlainTextEdit()
-        self.detail.setReadOnly(True)
+        self.detail = LinkedTextOutput()  # URLs clicáveis (Ctrl+clique)
         self.detail.setFont(mono_font())
         splitter.addWidget(self.detail)
         splitter.setSizes([360, 220])

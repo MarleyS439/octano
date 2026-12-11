@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 from ..core.i18n import t
 from ..core.state import AppState
 from .theme import open_url, setup_resizable_columns, status_color
+from .widgets import LinkedTextOutput
 
 
 def _login(obj) -> str:
@@ -258,8 +259,7 @@ class GhPanel(QWidget):
         detail = QWidget()
         dv = QVBoxLayout(detail)
         dv.setContentsMargins(0, 0, 0, 0)
-        self.run_detail = QPlainTextEdit()
-        self.run_detail.setReadOnly(True)
+        self.run_detail = LinkedTextOutput()  # URLs clicáveis (Ctrl+clique)
         from .theme import mono_font
         self.run_detail.setFont(mono_font())
         dv.addWidget(self.run_detail)
@@ -621,6 +621,15 @@ class GhPanel(QWidget):
             return
         gh = self.state.gh
         self.state.run(gh.run_list, on_done=self._fill_runs, busy_msg="Carregando execuções…")
+
+    def show_runs(self) -> None:
+        """Vai para a sub-aba Workflows e recarrega as execuções."""
+        self.tabs.setCurrentIndex(2)
+        self._load_runs()
+
+    def reload_runs(self) -> None:
+        """Recarrega as execuções sem trocar de aba (para o run novo aparecer)."""
+        self._load_runs()
 
     def _fill_runs(self, runs: list) -> None:
         self.run_table.setRowCount(0)
