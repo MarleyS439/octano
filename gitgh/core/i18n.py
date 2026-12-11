@@ -128,6 +128,25 @@ _EN: dict[str, str] = {
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",
+    # Pull com oferta de stash
+    "Verificando alterações…": "Checking changes…",
+    "Atualizar com alterações locais": "Update with local changes",
+    "Você tem alterações não salvas.": "You have unsaved changes.",
+    "Um pull pode falhar ou gerar conflitos. Deseja guardar suas "
+    "alterações no stash antes e restaurá-las logo depois?":
+        "A pull may fail or cause conflicts. Do you want to stash your "
+        "changes first and restore them right after?",
+    "Guardar no stash e atualizar": "Stash and update",
+    "Atualizar assim mesmo": "Update anyway",
+    "Cancelar": "Cancel",
+    "Atualizado e alterações restauradas do stash.":
+        "Updated and changes restored from the stash.",
+    "Stash reaplicado com conflitos": "Stash reapplied with conflicts",
+    "O pull foi concluído, mas ao restaurar o stash houve "
+    "conflitos. Resolva-os na aba Alterações; o stash foi "
+    "mantido por segurança.":
+        "The pull completed, but restoring the stash caused conflicts. "
+        "Resolve them in the Changes tab; the stash was kept for safety.",
     "Esta branch ainda não foi publicada.": "This branch hasn't been published yet.",
     "Publicar (push -u)": "Publish (push -u)",
     "Push enviado. Um workflow pode ter sido disparado.":

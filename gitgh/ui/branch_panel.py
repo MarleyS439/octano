@@ -6,7 +6,8 @@ from typing import Optional
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QAction, QBrush, QFont
 from PySide6.QtWidgets import (
-    QHBoxLayout, QInputDialog, QMenu, QMessageBox, QPushButton, QTreeWidget,
+    QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QHBoxLayout,
+    QInputDialog, QLineEdit, QMenu, QMessageBox, QPushButton, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -16,6 +17,71 @@ from .theme import status_color
 
 _ROLE_TYPE = Qt.ItemDataRole.UserRole
 _ROLE_DATA = Qt.ItemDataRole.UserRole + 1
+
+
+class _NewBranchDialog(QDialog):
+    """Nome da nova branch + branch de origem (start point) + checkout."""
+
+    def __init__(self, current, locals_, remotes, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Nova branch")
+        form = QFormLayout(self)
+        self.name = QLineEdit()
+        self.name.setPlaceholderText("ex.: feat/minha-tarefa")
+        form.addRow("Nome:", self.name)
+        self.base = QComboBox()
+        self.base.setEditable(True)
+        seen: set[str] = set()
+        items: list[str] = []
+        for n in ([current] if current else []) + list(locals_) + list(remotes):
+            if n and n not in seen:
+                seen.add(n)
+                items.append(n)
+        self.base.addItems(items)
+        if current:
+            i = self.base.findText(current)
+            self.base.setCurrentIndex(i if i >= 0 else 0)
+        form.addRow("Criar a partir de:", self.base)
+        self.checkout = QCheckBox("Fazer checkout na nova branch")
+        self.checkout.setChecked(True)
+        form.addRow("", self.checkout)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                              | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+        self.name.setFocus()
+
+    def values(self) -> tuple[str, str, bool]:
+        return (self.name.text().strip(), self.base.currentText().strip(),
+                self.checkout.isChecked())
+
+
+class _NewStashDialog(QDialog):
+    """Mensagem + opções do stash (não rastreados, manter preparadas)."""
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Novo stash")
+        form = QFormLayout(self)
+        self.msg = QLineEdit()
+        self.msg.setPlaceholderText("ex.: wip: experimento de layout")
+        form.addRow("Mensagem (opcional):", self.msg)
+        self.untracked = QCheckBox("Incluir arquivos não rastreados")
+        self.untracked.setChecked(True)
+        form.addRow("", self.untracked)
+        self.keep_index = QCheckBox("Manter alterações preparadas (keep-index)")
+        form.addRow("", self.keep_index)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                              | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        form.addRow(bb)
+        self.msg.setFocus()
+
+    def values(self) -> tuple[str, bool, bool]:
+        return (self.msg.text().strip(), self.untracked.isChecked(),
+                self.keep_index.isChecked())
 
 
 class BranchPanel(QWidget):
@@ -273,21 +339,44 @@ class BranchPanel(QWidget):
     def _new_branch(self) -> None:
         if not self.state.has_repo:
             return
-        name, ok = QInputDialog.getText(self, "Nova branch",
-                                        "Nome da nova branch (a partir de HEAD):")
-        if ok and name.strip():
-            git = self.state.git
-            self.state.run_mutation(lambda: git.create_branch(name.strip()),
-                                    success_msg=f"Branch {name} criada.", busy_msg="Criando branch…")
+        git = self.state.git
+
+        def prep():
+            local, remote = git.branches()
+            return (git.current_branch_name(),
+                    [b.name for b in local], [b.name for b in remote])
+
+        self.state.run(prep, on_done=self._ask_new_branch,
+                       busy_msg="Carregando ramos…")
+
+    def _ask_new_branch(self, data) -> None:
+        current, locals_, remotes = data
+        dlg = _NewBranchDialog(current, locals_, remotes, self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        name, base, checkout = dlg.values()
+        if not name:
+            return
+        git = self.state.git
+        base = base or None
+        ok_msg = (f"Branch {name} criada a partir de {base}."
+                  if base else f"Branch {name} criada.")
+        self.state.run_mutation(
+            lambda: git.create_branch(name, start=base, checkout=checkout),
+            success_msg=ok_msg, busy_msg="Criando branch…")
 
     def _new_stash(self) -> None:
         if not self.state.has_repo:
             return
-        msg, ok = QInputDialog.getText(self, "Novo stash", "Mensagem (opcional):")
-        if ok:
-            git = self.state.git
-            self.state.run_mutation(lambda: git.stash_push(message=msg.strip()),
-                                    success_msg="Stash criado.", busy_msg="Criando stash…")
+        dlg = _NewStashDialog(self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        msg, untracked, keep = dlg.values()
+        git = self.state.git
+        self.state.run_mutation(
+            lambda: git.stash_push(message=msg, include_untracked=untracked,
+                                   keep_index=keep),
+            success_msg="Stash criado.", busy_msg="Criando stash…")
 
     def _confirm(self, text: str) -> bool:
         ret = QMessageBox.question(self, "Confirmar", text,

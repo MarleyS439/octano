@@ -829,10 +829,9 @@ class MainWindow(QMainWindow):
         if kind == "fetch":
             self.state.run_mutation(lambda: git.fetch(), t("Fetch concluído."), t("Buscando…"))
         elif kind == "pull":
-            self.state.run_mutation(lambda: git.pull(), t("Pull concluído."), t("Atualizando…"))
+            self._pull_flow(rebase=False)
         elif kind == "pull-rebase":
-            self.state.run_mutation(lambda: git.pull(rebase=True), t("Pull --rebase concluído."),
-                                    t("Atualizando…"))
+            self._pull_flow(rebase=True)
         elif kind in ("push", "push-force"):
             force = kind == "push-force"
 
@@ -843,6 +842,83 @@ class MainWindow(QMainWindow):
                 return git.push(set_upstream=up, force_lease=force, branch=branch)
 
             self.state.run_mutation(work, t("Push enviado."), t("Enviando…"))
+
+    # ------------------------------------------------------- pull com stash
+    def _pull_flow(self, rebase: bool = False) -> None:
+        """Antes do pull, verifica alterações locais e oferece guardar no stash."""
+        git = self.state.git
+
+        def check():
+            s = git.status()
+            # Alterações rastreadas (staged/unstaged) são o que trava o pull.
+            return bool(s.staged or s.unstaged)
+
+        self.state.run(
+            check, busy_msg=t("Verificando alterações…"),
+            on_done=lambda dirty: (self._ask_pull_with_stash(rebase) if dirty
+                                   else self._do_pull(rebase, False)))
+
+    def _ask_pull_with_stash(self, rebase: bool) -> None:
+        box = QMessageBox(self)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle(t("Atualizar com alterações locais"))
+        box.setText(t("Você tem alterações não salvas."))
+        box.setInformativeText(t(
+            "Um pull pode falhar ou gerar conflitos. Deseja guardar suas "
+            "alterações no stash antes e restaurá-las logo depois?"))
+        stash_btn = box.addButton(t("Guardar no stash e atualizar"),
+                                  QMessageBox.ButtonRole.AcceptRole)
+        anyway_btn = box.addButton(t("Atualizar assim mesmo"),
+                                   QMessageBox.ButtonRole.DestructiveRole)
+        box.addButton(t("Cancelar"), QMessageBox.ButtonRole.RejectRole)
+        box.setDefaultButton(stash_btn)
+        box.exec()
+        clicked = box.clickedButton()
+        if clicked is stash_btn:
+            self._do_pull(rebase, True)
+        elif clicked is anyway_btn:
+            self._do_pull(rebase, False)
+
+    def _do_pull(self, rebase: bool, stash: bool) -> None:
+        git = self.state.git
+
+        def work():
+            did_stash = False
+            if stash:
+                git.stash_push(message="octano: auto antes do pull",
+                               include_untracked=True)
+                did_stash = True
+            try:
+                git.pull(rebase=rebase)
+            except Exception:
+                if did_stash:  # pull falhou: devolve as alterações ao usuário
+                    try:
+                        git.stash_apply("stash@{0}", pop=True)
+                    except Exception:
+                        pass
+                raise
+            if did_stash:
+                try:
+                    git.stash_apply("stash@{0}", pop=True)
+                except Exception:  # conflito ao reaplicar; stash é mantido
+                    return "stash-conflict"
+            return "ok"
+
+        if stash:
+            def done(res):
+                if res == "stash-conflict":
+                    self.state.error.emit(
+                        t("Stash reaplicado com conflitos"),
+                        t("O pull foi concluído, mas ao restaurar o stash houve "
+                          "conflitos. Resolva-os na aba Alterações; o stash foi "
+                          "mantido por segurança."))
+                else:
+                    self.state.status_message.emit(
+                        t("Atualizado e alterações restauradas do stash."), 6000)
+            self.state.run_mutation(work, busy_msg=t("Atualizando…"), on_done=done)
+        else:
+            ok = t("Pull --rebase concluído.") if rebase else t("Pull concluído.")
+            self.state.run_mutation(work, success_msg=ok, busy_msg=t("Atualizando…"))
 
     # ------------------------------------------------------------- feedback
     def _on_busy(self, busy: bool, msg: str) -> None:
