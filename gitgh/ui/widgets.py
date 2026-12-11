@@ -88,7 +88,8 @@ class SuggestionBar(QFrame):
     apresenta de forma consistente.
     """
 
-    dismissed = Signal()  # emitido só quando o usuário clica em dispensar (✕)
+    dismissed = Signal()       # emitido só ao clicar em dispensar (✕)
+    help_requested = Signal()  # emitido ao clicar em entender o fluxo (ⓘ)
 
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
@@ -106,6 +107,11 @@ class SuggestionBar(QFrame):
         self._text.setWordWrap(True)
         self._action = QPushButton("")
         self._action.clicked.connect(self._fire)
+        self._help = QToolButton()
+        self._help.setText("ⓘ")
+        self._help.setAutoRaise(True)
+        self._help.setToolTip("Entender o fluxo recomendado")
+        self._help.clicked.connect(self.help_requested)
         self._close = QToolButton()
         self._close.setText("✕")
         self._close.setAutoRaise(True)
@@ -114,6 +120,7 @@ class SuggestionBar(QFrame):
         lay.addWidget(self._icon)
         lay.addWidget(self._text, 1)
         lay.addWidget(self._action)
+        lay.addWidget(self._help)
         lay.addWidget(self._close)
         self.setVisible(False)
 

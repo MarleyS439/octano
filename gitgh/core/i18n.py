@@ -116,6 +116,8 @@ _EN: dict[str, str] = {
     "Reexecutar": "Re-run", "Cancelar execução": "Cancel run",
     # Barra de "próximo passo" (fluxo de desenvolvimento)
     "Sugerir próximos passos": "Suggest next steps",
+    "Fluxo de desenvolvimento…": "Development flow…",
+    "Entender o fluxo recomendado": "Understand the recommended flow",
     "Dispensar sugestão": "Dismiss suggestion",
     "arquivo(s) com alterações.": "file(s) with changes.",
     "Revisar e commitar": "Review and commit",

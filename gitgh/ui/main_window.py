@@ -135,6 +135,8 @@ class MainWindow(QMainWindow):
     def _build_suggestion_bar(self) -> QWidget:
         self.suggestion_bar = SuggestionBar()
         self.suggestion_bar.dismissed.connect(self._on_suggestion_dismissed)
+        self.suggestion_bar.help_requested.connect(
+            lambda: self._open_guide("fluxo"))
         self._last_push_ts = 0.0
         self._suggestion_key = ""
         self._dismissed_key = ""
@@ -453,6 +455,10 @@ class MainWindow(QMainWindow):
         a_guide.setShortcut(QKeySequence.StandardKey.HelpContents)  # F1
         a_guide.triggered.connect(lambda: self._open_guide())
         m_help.addAction(a_guide)
+        a_flow = QAction(icon("help-hint", "help-about"),
+                         "Fluxo de desenvolvimento…", self)
+        a_flow.triggered.connect(lambda: self._open_guide("fluxo"))
+        m_help.addAction(a_flow)
         m_help.addSeparator()
         a_about = QAction("Sobre", self)
         a_about.triggered.connect(self._about)

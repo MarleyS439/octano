@@ -26,6 +26,70 @@ def _topics() -> list[tuple[str, str, str]]:
 def _topics_pt() -> list[tuple[str, str, str]]:
     """Lista de (chave, título, html)."""
     return [
+        ("fluxo", "Fluxo de desenvolvimento recomendado", """
+<h2>Um caminho simples do zero ao deploy</h2>
+<p>O git e o GitHub têm um padrão de trabalho consagrado. Para a maioria dos
+projetos — e especialmente quando você desenvolve <b>sozinho</b> ou começa uma
+<b>plataforma do zero</b> — o fluxo mais simples, direto e recomendado é o
+<b>GitHub Flow</b>: a branch <code>main</code> fica sempre estável, e cada
+tarefa nasce e morre em uma branch própria.</p>
+
+<h3>Qual fluxo usar no seu caso</h3>
+<ul>
+<li><b>Sozinho / plataforma do zero</b> — <b>GitHub Flow</b> (abaixo). Simples e
+suficiente. Dá até para commitar direto na <code>main</code> no começo, mas
+adotar branch + PR desde cedo te dá histórico limpo, CI e a chance de revisar
+antes de juntar.</li>
+<li><b>Equipe pequena</b> — o mesmo GitHub Flow, com o PR sempre revisado por
+outra pessoa antes do merge.</li>
+<li><b>Open source</b> — GitHub Flow com <i>forks</i>: cada pessoa trabalha em
+um fork e abre PR para o repositório principal.</li>
+</ul>
+<p>Evite o <b>Git Flow</b> clássico (com branches <code>develop</code>,
+<code>release</code> e <code>hotfix</code>) a não ser que você mantenha várias
+versões lançadas em paralelo — para começar, ele só atrapalha.</p>
+
+<h3>O passo a passo recomendado</h3>
+<ol>
+<li><b>Mantenha a <code>main</code> estável.</b> Ela deve sempre poder ser
+publicada/deployada; nada quebrado entra nela.</li>
+<li><b>Crie uma branch por tarefa</b>, a partir da <code>main</code> atualizada
+(ex.: <code>feat/login</code>, <code>fix/erro-no-login</code>).
+<br><i>No Octano:</i> aba <b>Ramos</b> → criar branch.</li>
+<li><b>Trabalhe em commits pequenos e frequentes</b>, cada um com uma mensagem
+clara. Fica mais fácil revisar, achar erros e desfazer.
+<br><i>No Octano:</i> aba <b>Alterações</b> → preparar (stage) e commitar.</li>
+<li><b>Publique a branch</b> (push com <code>-u</code> na primeira vez).
+<br><i>No Octano:</i> a barra sugere <b>“Publicar (push -u)”</b>.</li>
+<li><b>Abra o Pull Request cedo</b>, mesmo como rascunho. É nele que o CI roda e
+onde a mudança é discutida e revisada.
+<br><i>No Octano:</i> a barra sugere <b>“Abrir PR”</b>.</li>
+<li><b>Deixe o CI validar</b> (testes, lint, build) a cada push. Só avance com o
+CI verde.
+<br><i>No Octano:</i> a barra sugere <b>“Ver Workflows”</b> após o push.</li>
+<li><b>Revise e faça o merge na <code>main</code></b> quando estiver verde e
+aprovado. Prefira <i>squash</i> para um histórico limpo.
+<br><i>No Octano:</i> aba <b>GitHub → Pull Requests</b> → mesclar.</li>
+<li><b>Sincronize a <code>main</code> e apague a branch</b> já mesclada.
+<br><i>No Octano:</i> após o merge, o app oferece atualizar e ver o histórico.</li>
+<li><b>(Opcional) Faça o deploy a partir da <code>main</code></b>, de preferência
+automatizado por um workflow.</li>
+</ol>
+
+<h3>Como o Octano te guia</h3>
+<p>A <b>barra de próximo passo</b> (a faixa acima das abas) lê o estado do seu
+repositório e sugere exatamente a próxima ação deste fluxo — commitar, publicar,
+acompanhar o CI, abrir PR. Você não precisa decorar a ordem: é só seguir a
+sugestão. Para desligar, use <b>Ver → “Sugerir próximos passos”</b>.</p>
+
+<h3>Regras de bolso</h3>
+<ul>
+<li>Um objetivo por branch; um assunto por commit.</li>
+<li>Atualize (pull) a <code>main</code> antes de criar uma branch nova.</li>
+<li>PR pequeno é revisado rápido e quebra menos.</li>
+<li>Nunca reescreva o histórico de uma branch que outras pessoas já usam.</li>
+</ul>
+"""),
         ("conceitos", "Conceitos básicos", """
 <h2>Como o git organiza seu trabalho</h2>
 <p>Pense em três áreas:</p>
@@ -406,6 +470,70 @@ da mesma parte do arquivo.</li>
 def _topics_en() -> list[tuple[str, str, str]]:
     """List of (key, title, html) in English."""
     return [
+        ("fluxo", "Recommended development flow", """
+<h2>A simple path from scratch to deploy</h2>
+<p>Git and GitHub have a well-established working pattern. For most projects —
+and especially when you develop <b>on your own</b> or start a <b>platform from
+scratch</b> — the simplest, most direct and recommended flow is <b>GitHub
+Flow</b>: the <code>main</code> branch stays always stable, and each task is born
+and dies on its own branch.</p>
+
+<h3>Which flow to use in your case</h3>
+<ul>
+<li><b>Solo / platform from scratch</b> — <b>GitHub Flow</b> (below). Simple and
+enough. You can even commit straight to <code>main</code> at first, but adopting
+branch + PR early gives you a clean history, CI and a chance to review before
+merging.</li>
+<li><b>Small team</b> — the same GitHub Flow, with the PR always reviewed by
+someone else before the merge.</li>
+<li><b>Open source</b> — GitHub Flow with <i>forks</i>: each person works on a
+fork and opens a PR to the main repository.</li>
+</ul>
+<p>Avoid classic <b>Git Flow</b> (with <code>develop</code>, <code>release</code>
+and <code>hotfix</code> branches) unless you maintain several released versions
+in parallel — to get started, it only gets in the way.</p>
+
+<h3>The recommended step by step</h3>
+<ol>
+<li><b>Keep <code>main</code> stable.</b> It must always be publishable/
+deployable; nothing broken goes into it.</li>
+<li><b>Create one branch per task</b>, from an up-to-date <code>main</code>
+(e.g. <code>feat/login</code>, <code>fix/login-error</code>).
+<br><i>In Octano:</i> <b>Branches</b> tab → create branch.</li>
+<li><b>Work in small, frequent commits</b>, each with a clear message. Easier to
+review, to find bugs and to undo.
+<br><i>In Octano:</i> <b>Changes</b> tab → stage and commit.</li>
+<li><b>Publish the branch</b> (push with <code>-u</code> the first time).
+<br><i>In Octano:</i> the bar suggests <b>“Publish (push -u)”</b>.</li>
+<li><b>Open the Pull Request early</b>, even as a draft. It is where CI runs and
+where the change is discussed and reviewed.
+<br><i>In Octano:</i> the bar suggests <b>“Open PR”</b>.</li>
+<li><b>Let CI validate</b> (tests, lint, build) on every push. Only move on with
+CI green.
+<br><i>In Octano:</i> the bar suggests <b>“View Workflows”</b> after the push.</li>
+<li><b>Review and merge into <code>main</code></b> once it is green and approved.
+Prefer <i>squash</i> for a clean history.
+<br><i>In Octano:</i> <b>GitHub → Pull Requests</b> tab → merge.</li>
+<li><b>Sync <code>main</code> and delete the merged branch</b>.
+<br><i>In Octano:</i> after the merge, the app offers to update and view history.</li>
+<li><b>(Optional) Deploy from <code>main</code></b>, ideally automated by a
+workflow.</li>
+</ol>
+
+<h3>How Octano guides you</h3>
+<p>The <b>next-step bar</b> (the strip above the tabs) reads your repository
+state and suggests exactly the next action of this flow — commit, publish, watch
+CI, open PR. You don't need to memorize the order: just follow the suggestion.
+To turn it off, use <b>View → “Suggest next steps”</b>.</p>
+
+<h3>Rules of thumb</h3>
+<ul>
+<li>One goal per branch; one topic per commit.</li>
+<li>Pull <code>main</code> before creating a new branch.</li>
+<li>A small PR is reviewed fast and breaks less.</li>
+<li>Never rewrite the history of a branch other people already use.</li>
+</ul>
+"""),
         ("conceitos", "Basic concepts", """
 <h2>How git organizes your work</h2>
 <p>Think of three areas:</p>
