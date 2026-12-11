@@ -26,7 +26,7 @@
     navScreens: "Telas",
     navInstall: "Instalar",
     navApps: "Mais apps",
-    heroKicker: "Aplicativo para KDE Plasma · v1.0.0",
+    heroKicker: "Aplicativo para KDE Plasma · v1.1.0",
     heroTitle: "Git e o GitHub CLI, em uma janela nativa do Plasma",
     heroLead: "Um gerenciador de git e GitHub para desktop, feito com Python e PySide6 (Qt 6). Veja o repositório de relance, prepare mudanças trecho a trecho, leia diffs por palavra, acompanhe o grafo de histórico, gerencie ramos, tags e stashes, resolva conflitos de merge em três vias, rode comandos num terminal embutido e controle o GitHub pelo gh oficial. Toda ação é um comando git ou gh real, executado como você, com registro completo.",
     ctaGet: "Obter o Octano",
