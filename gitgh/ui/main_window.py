@@ -725,6 +725,8 @@ class MainWindow(QMainWindow):
 
     def _goto_workflows(self) -> None:
         """Vai para a aba Workflows e acompanha o run recém-disparado."""
+        self._dismissed_key = "workflow"
+        self.suggestion_bar.dismiss()
         self.tabs.setCurrentWidget(self.gh_panel)
         self.gh_panel.show_runs()
         # O run demora alguns segundos para aparecer no GitHub; recarrega depois.
