@@ -22,6 +22,7 @@ class HistoryPanel(QWidget):
         super().__init__(parent)
         self.state = state
         self._commits: list[Commit] = []
+        self._unpushed: set[str] = set()
         self._current: Optional[Commit] = None
         self._build()
         self.state.repo_opened.connect(lambda _p: self.reload())
@@ -138,13 +139,15 @@ class HistoryPanel(QWidget):
         count = self.count_spin.value()
         all_b = self.all_chk.isChecked()
 
-        def work() -> list[Commit]:
-            return git.log(max_count=count, all_branches=all_b)
+        def work():
+            commits = git.log(max_count=count, all_branches=all_b)
+            unpushed = git.unpushed_shas("--branches" if all_b else "HEAD")
+            return commits, unpushed
 
         self.state.run(work, on_done=self._populate, busy_msg="Carregando histórico…")
 
-    def _populate(self, commits: list[Commit]) -> None:
-        self._commits = commits
+    def _populate(self, data) -> None:
+        self._commits, self._unpushed = data
         self._apply_filter()
 
     def _apply_filter(self) -> None:
@@ -157,8 +160,11 @@ class HistoryPanel(QWidget):
                 continue
             row = self.table.rowCount()
             self.table.insertRow(row)
-            hash_item = QTableWidgetItem(c.short)
-            hash_item.setForeground(QBrush(status_color("accent")))
+            local = c.sha in self._unpushed
+            hash_item = QTableWidgetItem(("↑ " if local else "") + c.short)
+            hash_item.setForeground(QBrush(status_color("warn" if local else "accent")))
+            if local:
+                hash_item.setToolTip("Local — ainda não enviado ao remoto")
             hash_item.setData(Qt.ItemDataRole.UserRole, c)
             self.table.setItem(row, 0, hash_item)
             subject = c.subject

@@ -226,6 +226,7 @@ class BranchPanel(QWidget):
                       lambda: self._rebase(b.name))
             menu.addSeparator()
         self._act(menu, "Renomear…", lambda: self._rename(b.name))
+        self._act(menu, "Ver o que será enviado…", lambda: self._show_outgoing(b))
         self._act(menu, "Push", lambda: self._push_branch(b))
         self._act(menu, "Push (definir upstream)", lambda: self._push_branch(b, upstream=True))
         if not is_current:
@@ -294,6 +295,12 @@ class BranchPanel(QWidget):
         self.state.run_mutation(
             lambda: git.push(set_upstream=upstream, branch=b.name),
             success_msg=f"Push de {b.name} enviado.", busy_msg="Enviando push…")
+
+    def _show_outgoing(self, b: BranchInfo) -> None:
+        from .outgoing_dialog import OutgoingDialog
+        dlg = OutgoingDialog(self.state, ref=b.name, label=b.name,
+                             push_cb=lambda: self._push_branch(b), parent=self)
+        dlg.exec()
 
     def _delete_branch(self, name: str, force: bool) -> None:
         if not self._confirm(f"Excluir a branch local {name}?"):

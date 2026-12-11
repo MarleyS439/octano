@@ -646,8 +646,8 @@ class MainWindow(QMainWindow):
         if s.ahead:
             return ("push",
                     f"{s.ahead} {t('commit(s) ainda não enviados.')}",
-                    t("Enviar (push)"),
-                    lambda: self._quick("push"))
+                    t("Ver e enviar"),
+                    self._show_outgoing)
         branch0 = s.branch or ""
         if (not s.upstream and branch0 and branch0 not in _BASE_BRANCHES
                 and not recent_push):
@@ -679,6 +679,16 @@ class MainWindow(QMainWindow):
         """Vai para a aba GitHub → Pull Requests e inicia a criação de um PR."""
         self.tabs.setCurrentWidget(self.gh_panel)
         self.gh_panel.start_create_pr()
+
+    def _show_outgoing(self) -> None:
+        """Mostra o que será enviado (commits não enviados) e permite enviar."""
+        if not self.state.has_repo:
+            return
+        from .outgoing_dialog import OutgoingDialog
+        label = self._current_branch_name or "HEAD"
+        dlg = OutgoingDialog(self.state, ref="HEAD", label=label,
+                             push_cb=lambda: self._quick("push"), parent=self)
+        dlg.exec()
 
     def _connect_state(self) -> None:
         self.state.repo_opened.connect(self._on_repo_opened)

@@ -196,8 +196,12 @@ class Git:
         res = self._run(args)
         if not res.ok:
             return []
+        return self._parse_commits(res.stdout)
+
+    @staticmethod
+    def _parse_commits(stdout: str) -> list[Commit]:
         commits: list[Commit] = []
-        for chunk in res.stdout.split(_RS):
+        for chunk in stdout.split(_RS):
             chunk = chunk.strip("\n")
             if not chunk:
                 continue
@@ -211,6 +215,23 @@ class Git:
                 subject=f[9], body=f[10],
             ))
         return commits
+
+    def unpushed(self, ref: str = "HEAD", max_count: int = 500) -> list[Commit]:
+        """Commits alcançáveis por ``ref`` e ausentes de todos os remotos.
+
+        É exatamente o que um ``push`` enviaria. Funciona mesmo sem upstream
+        configurado (compara com todas as branches de rastreio remoto).
+        """
+        res = self._run(["log", f"--max-count={max_count}",
+                         f"--pretty=format:{_LOG_FORMAT}",
+                         "--date=format:%Y-%m-%d %H:%M",
+                         ref, "--not", "--remotes"])
+        return self._parse_commits(res.stdout) if res.ok else []
+
+    def unpushed_shas(self, ref: str = "HEAD") -> set[str]:
+        """Conjunto de SHAs que ainda não estão em nenhum remoto."""
+        res = self._run(["log", "--pretty=format:%H", ref, "--not", "--remotes"])
+        return set(res.stdout.split()) if res.ok else set()
 
     def graph(self, max_count: int = 300, all_branches: bool = True) -> str:
         args = ["log", f"--max-count={max_count}", "--graph", "--decorate",

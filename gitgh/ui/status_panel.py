@@ -179,8 +179,17 @@ class StatusPanel(QWidget):
                     preferred_item = child
 
         if self.tree.topLevelItemCount() == 0:
-            empty = QTreeWidgetItem(["Árvore de trabalho limpa ✓"])
-            empty.setForeground(0, QBrush(status_color("ok")))
+            msg = "Árvore de trabalho limpa ✓"
+            if status.ahead:
+                msg += f"  ·  {status.ahead} commit(s) a enviar"
+            empty = QTreeWidgetItem([msg])
+            empty.setForeground(
+                0, QBrush(status_color("accent" if status.ahead else "ok")))
+            if status.ahead:
+                empty.setToolTip(
+                    0, "Nada a commitar, mas há commits locais ainda não "
+                       "enviados. Use “Ver e enviar” na barra de sugestão ou o "
+                       "menu da branch (“Ver o que será enviado…”).")
             self.tree.addTopLevelItem(empty)
             self.diff.clear()
         else:

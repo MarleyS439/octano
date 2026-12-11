@@ -125,6 +125,15 @@ _EN: dict[str, str] = {
     "arquivo(s) com alterações.": "file(s) with changes.",
     "Revisar e commitar": "Review and commit",
     "commit(s) ainda não enviados.": "commit(s) not pushed yet.",
+    # Visão "O que será enviado"
+    "Ver e enviar": "Review and push",
+    "O que será enviado": "What will be pushed",
+    "Enviar agora (push)": "Push now",
+    "Nada a enviar: tudo já está no remoto.":
+        "Nothing to push: everything is already on the remote.",
+    "commit(s) serão enviados": "commit(s) will be pushed",
+    "Selecione um commit para ver as alterações.":
+        "Select a commit to see the changes.",
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",
