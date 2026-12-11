@@ -176,6 +176,27 @@ _EN: dict[str, str] = {
     "Já existe um PR aberto para esta branch.":
         "There is already an open PR for this branch.",
     "Ver PR": "View PR",
+    # Sync periódico
+    "Sincronizar repositórios automaticamente":
+        "Sync repositories automatically",
+    "Intervalo do sync": "Sync interval",
+    "Sincronização automática ativada (a cada {n} min).":
+        "Automatic sync enabled (every {n} min).",
+    "Sincronização automática desativada.": "Automatic sync disabled.",
+    "Intervalo do sync: {n} min.": "Sync interval: {n} min.",
+    # Logout / limpeza de credenciais
+    "Sair / limpar credenciais…": "Sign out / clear credentials…",
+    "Sair / limpar credenciais": "Sign out / clear credentials",
+    "Escolha o que remover. Isso não apaga seus repositórios — "
+    "apenas desconecta do GitHub e/ou limpa a identidade do git.":
+        "Choose what to remove. This does not delete your repositories — it "
+        "only signs out of GitHub and/or clears the git identity.",
+    "Sair do GitHub (gh auth logout)": "Sign out of GitHub (gh auth logout)",
+    "Limpar identidade global (nome e e-mail)":
+        "Clear global identity (name and email)",
+    "Limpar identidade deste repositório": "Clear this repository's identity",
+    "Credenciais/identidade removidas.": "Credentials/identity removed.",
+    "Saindo e limpando…": "Signing out and clearing…",
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",

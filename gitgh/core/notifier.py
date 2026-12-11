@@ -95,6 +95,11 @@ class Notifier(QObject):
         self._enabled = False
         self._busy = False
         self._sync_busy = False
+        self._sync_quiet = False
+        self.sync_periodic = False
+        self.sync_interval_min = 30
+        self._sync_timer = QTimer(self)
+        self._sync_timer.timeout.connect(self._sync_tick)
         self._pushed: dict[str, str] = {}
         self._push_baseline = False
         self._run_status: dict[int, tuple] = {}
@@ -122,21 +127,44 @@ class Notifier(QObject):
         """Verificação manual imediata (funciona mesmo com o periódico desligado)."""
         self._run()
 
+    # ------------------------------------------------------ sync periódico
+    def set_sync_periodic(self, on: bool) -> None:
+        self.sync_periodic = bool(on)
+        if self.sync_periodic and self.sync_interval_min > 0:
+            self._sync_timer.start(self.sync_interval_min * 60 * 1000)
+        else:
+            self._sync_timer.stop()
+
+    def set_sync_interval(self, minutes: int) -> None:
+        self.sync_interval_min = max(1, int(minutes))
+        if self.sync_periodic:
+            self._sync_timer.start(self.sync_interval_min * 60 * 1000)
+
+    def _sync_tick(self) -> None:
+        # No automático, só avisa quando há novidade (não repete "tudo em dia").
+        self.sync_now(quiet_when_empty=True)
+
     # -------------------------------------------------- sync sob demanda (tray)
-    def sync_now(self) -> None:
+    def sync_now(self, quiet_when_empty: bool = False) -> None:
         """Faz ``git fetch`` nos repositórios monitorados e resume o que há de
-        novo para trazer (behind). Roda em segundo plano; sob demanda."""
+        novo para trazer (behind). Roda em segundo plano.
+
+        ``quiet_when_empty``: no modo periódico, não notifica quando não há
+        repositório monitorado nem quando está tudo atualizado.
+        """
         if self._sync_busy:
             return
         watched = [p for p in self.state.project_store.watched()
                    if p.get("path") and os.path.isdir(p["path"])]
         if not watched:
-            self.notify.emit(
-                t("Sincronizar repositórios"),
-                t("Nenhum repositório monitorado. Marque em Notificações › "
-                  "Repositórios monitorados…"))
+            if not quiet_when_empty:
+                self.notify.emit(
+                    t("Sincronizar repositórios"),
+                    t("Nenhum repositório monitorado. Marque em Notificações › "
+                      "Repositórios monitorados…"))
             return
         self._sync_busy = True
+        self._sync_quiet = quiet_when_empty
         self.state.status_message.emit(
             t("Sincronizando repositórios monitorados…"), 4000)
         items = [(p["path"], p.get("name") or os.path.basename(p["path"].rstrip("/")))
@@ -158,8 +186,9 @@ class Notifier(QObject):
         self._sync_busy = False
         updated = [(name, behind) for (name, _branch, behind, _ahead) in results if behind]
         if not updated:
-            self.notify.emit(t("Repositórios sincronizados"),
-                             t("Tudo atualizado — nada novo para trazer."))
+            if not self._sync_quiet:
+                self.notify.emit(t("Repositórios sincronizados"),
+                                 t("Tudo atualizado — nada novo para trazer."))
             return
         updated.sort(key=lambda x: x[1], reverse=True)
         body = ", ".join(f"{name} ↓{behind}" for name, behind in updated)

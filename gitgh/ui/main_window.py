@@ -7,7 +7,7 @@ import time
 from typing import Optional
 
 from PySide6.QtCore import Qt, QEvent, QSettings, QTimer
-from PySide6.QtGui import QAction, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
@@ -410,6 +410,13 @@ class MainWindow(QMainWindow):
                              "Configurar identidade (nome/e-mail)…", self)
         a_identity.triggered.connect(self._configure_identity)
         m_account.addAction(a_identity)
+        m_account.addSeparator()
+        a_logout = QAction(icon("system-log-out", "edit-delete-remove", "edit-delete"),
+                           "Sair / limpar credenciais…", self)
+        a_logout.setToolTip("Sai do GitHub (gh) e/ou remove a identidade do git "
+                            "(nome/e-mail). Não apaga repositórios.")
+        a_logout.triggered.connect(self._logout_unset)
+        m_account.addAction(a_logout)
 
         m_view = bar.addMenu("&Ver")
         for i, name in enumerate(["Visão geral", "Alterações", "Histórico",
@@ -474,8 +481,28 @@ class MainWindow(QMainWindow):
         m_notif.addAction(a_watch)
         a_sync = QAction(icon("cloud-download", "download", "view-refresh"),
                          "Atualizar repositórios agora", self)
-        a_sync.triggered.connect(self.notifier.sync_now)
+        a_sync.triggered.connect(lambda: self.notifier.sync_now())
         m_notif.addAction(a_sync)
+        self.sync_auto_act = QAction("Sincronizar repositórios automaticamente", self)
+        self.sync_auto_act.setCheckable(True)
+        self.sync_auto_act.setChecked(
+            bool(QSettings().value("sync/periodic", False, type=bool)))
+        self.sync_auto_act.setToolTip(
+            "Faz o sync (fetch + resumo) em segundo plano no intervalo escolhido. "
+            "No automático, só avisa quando há novidade.")
+        self.sync_auto_act.toggled.connect(self._toggle_sync_periodic)
+        m_notif.addAction(self.sync_auto_act)
+        sync_int = m_notif.addMenu("Intervalo do sync")
+        grp = QActionGroup(self)
+        grp.setExclusive(True)
+        cur_int = int(QSettings().value("sync/interval_min", 30, type=int))
+        for mins in (15, 30, 60, 120):
+            a = QAction(f"{mins} min", self)
+            a.setCheckable(True)
+            a.setChecked(mins == cur_int)
+            a.triggered.connect(lambda _c=False, m=mins: self._set_sync_interval(m))
+            grp.addAction(a)
+            sync_int.addAction(a)
         m_notif.addSeparator()
         a_check = QAction("Verificar agora", self)
         a_check.triggered.connect(self.notifier.check_now)
@@ -999,6 +1026,80 @@ class MainWindow(QMainWindow):
             return
         ConflictDialog(self.state, self).exec()
 
+    def _toggle_sync_periodic(self, on: bool) -> None:
+        QSettings().setValue("sync/periodic", on)
+        self.notifier.set_sync_periodic(on)
+        if on:
+            msg = t("Sincronização automática ativada (a cada {n} min).").format(
+                n=self.notifier.sync_interval_min)
+        else:
+            msg = t("Sincronização automática desativada.")
+        self.state.status_message.emit(msg, 5000)
+
+    def _set_sync_interval(self, minutes: int) -> None:
+        QSettings().setValue("sync/interval_min", minutes)
+        self.notifier.set_sync_interval(minutes)
+        if self.notifier.sync_periodic:
+            self.state.status_message.emit(
+                t("Intervalo do sync: {n} min.").format(n=minutes), 4000)
+
+    def _logout_unset(self) -> None:
+        git = self.state.git
+        gh_ok = self.state.gh.installed()
+        has_repo = self.state.has_repo
+        dlg = QDialog(self)
+        dlg.setWindowTitle(t("Sair / limpar credenciais"))
+        dlg.setMinimumWidth(500)
+        v = QVBoxLayout(dlg)
+        lbl = QLabel(t("Escolha o que remover. Isso não apaga seus repositórios — "
+                       "apenas desconecta do GitHub e/ou limpa a identidade do git."))
+        lbl.setWordWrap(True)
+        v.addWidget(lbl)
+        cb_gh = QCheckBox(t("Sair do GitHub (gh auth logout)"))
+        cb_gh.setChecked(gh_ok)
+        cb_gh.setEnabled(gh_ok)
+        cb_global = QCheckBox(t("Limpar identidade global (nome e e-mail)"))
+        cb_global.setChecked(True)
+        cb_local = QCheckBox(t("Limpar identidade deste repositório"))
+        cb_local.setEnabled(has_repo)
+        for c in (cb_gh, cb_global, cb_local):
+            v.addWidget(c)
+        bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
+                              | QDialogButtonBox.StandardButton.Cancel)
+        bb.accepted.connect(dlg.accept)
+        bb.rejected.connect(dlg.reject)
+        v.addWidget(bb)
+        translate_tree(dlg)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        do_gh, do_global, do_local = (cb_gh.isChecked(), cb_global.isChecked(),
+                                      cb_local.isChecked())
+        if not (do_gh or do_global or do_local):
+            return
+        gh = self.state.gh
+
+        def work():
+            done = []
+            if do_gh:
+                try:
+                    gh.auth_logout()
+                    done.append("GitHub (gh)")
+                except Exception:
+                    done.append("GitHub (gh) — já estava desconectado")
+            if do_global:
+                git.config_unset("user.name", global_scope=True)
+                git.config_unset("user.email", global_scope=True)
+                done.append("identidade global")
+            if do_local:
+                git.config_unset("user.name")
+                git.config_unset("user.email")
+                done.append("identidade local")
+            return done
+
+        self.state.run_mutation(
+            work, success_msg=t("Credenciais/identidade removidas."),
+            busy_msg=t("Saindo e limpando…"))
+
     def _configure_token(self) -> None:
         TokenDialog(self.state, self).exec()
 
@@ -1100,6 +1201,11 @@ class MainWindow(QMainWindow):
     def _build_notifications(self) -> None:
         self.notifier = Notifier(self.state, self)
         self.notifier.notify.connect(self._show_notification)
+        # Sincronização periódica (opcional), conforme as configurações salvas.
+        self.notifier.set_sync_interval(
+            int(QSettings().value("sync/interval_min", 30, type=int)))
+        self.notifier.set_sync_periodic(
+            bool(QSettings().value("sync/periodic", False, type=bool)))
         self._force_quit = False
         self._tray_hint_shown = False
         self._tray_on_close = bool(

@@ -318,6 +318,19 @@ class Git:
         args += [key, value]
         return self._run(args, check=True)
 
+    def config_unset(self, key: str, global_scope: bool = False) -> CommandResult:
+        """Remove uma chave de config. Não falha se a chave não existir (code 5)."""
+        import dataclasses
+        args = ["config"]
+        if global_scope:
+            args.append("--global")
+        args += ["--unset-all", key]
+        res = self._run(args)
+        # git retorna 5 quando a chave não existe — tratamos como sucesso.
+        if not res.ok and res.returncode == 5:
+            return dataclasses.replace(res, returncode=0)
+        return res
+
     # ------------------------------------------------------- merge / conflitos
     def merge_in_progress(self) -> bool:
         return os.path.exists(os.path.join(self.cwd, ".git", "MERGE_HEAD"))
