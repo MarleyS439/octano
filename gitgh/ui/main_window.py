@@ -141,6 +141,7 @@ class MainWindow(QMainWindow):
         self._suggestion_key = ""
         self._dismissed_key = ""
         self._wf_recent_run = False  # run detectado no GitHub após o último push
+        self._last_status = None     # último RepoStatus, p/ reavaliar a sugestão
         return self.suggestion_bar
 
     def _build_conflict_banner(self) -> QFrame:
@@ -683,6 +684,13 @@ class MainWindow(QMainWindow):
                     t("Ver Workflows"), self._goto_workflows)
         branch = s.branch or ""
         if gh_ok and s.upstream and branch and branch not in _BASE_BRANCHES:
+            pr = self.gh_panel.open_pr_for(branch)
+            if pr:
+                num = pr.get("number")
+                suffix = f" (#{num})" if num else ""
+                return ("pr-open",
+                        t("Já existe um PR aberto para esta branch.") + suffix,
+                        t("Ver PR"), lambda: self._show_pr(pr))
             return ("pr",
                     t("Branch publicada. Abrir um Pull Request?"),
                     t("Abrir PR"), self._start_create_pr)
@@ -700,6 +708,11 @@ class MainWindow(QMainWindow):
         """Vai para a aba GitHub → Pull Requests e inicia a criação de um PR."""
         self.tabs.setCurrentWidget(self.gh_panel)
         self.gh_panel.start_create_pr()
+
+    def _show_pr(self, pr) -> None:
+        """Vai para a aba GitHub → Pull Requests e seleciona o PR existente."""
+        self.tabs.setCurrentWidget(self.gh_panel)
+        self.gh_panel.show_pr(pr)
 
     def _show_outgoing(self) -> None:
         """Mostra o que será enviado (commits não enviados) e permite enviar."""
@@ -809,6 +822,7 @@ class MainWindow(QMainWindow):
             return s
 
         def done(s):
+            self._last_status = s
             self._current_branch_name = s.branch or ""
             self.branch_btn.setText(f"⎇ {s.branch or '(detached)'}")
             self.branch_btn.setEnabled(True)
@@ -832,6 +846,9 @@ class MainWindow(QMainWindow):
                       t("Alterações"), count)
 
     def _on_gh_counts(self, prs: int, issues: int, runs: int) -> None:
+        # PRs recém-carregados podem mudar a sugestão (ex.: já há PR aberto).
+        if getattr(self, "_last_status", None) is not None:
+            self._refresh_suggestion(self._last_status)
         total = prs + issues + runs
         idx = self.tabs.indexOf(self.gh_panel)
         set_tab_badge(self.tabs, idx, t("GitHub"), total)

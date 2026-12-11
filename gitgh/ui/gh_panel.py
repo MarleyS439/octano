@@ -145,6 +145,7 @@ class GhPanel(QWidget):
         self._n_pr = 0
         self._n_issue = 0
         self._n_run = 0
+        self._open_pr_heads: dict = {}
         self._run_sorted_by_user = False
         self._build()
         self.state.repo_opened.connect(lambda _p: self.reload())
@@ -409,6 +410,9 @@ class GhPanel(QWidget):
             self.pr_table.setItem(row, 5, QTableWidgetItem(pr.get("reviewDecision", "") or "—"))
         self.pr_table.setSortingEnabled(True)
         self._n_pr = sum(1 for pr in prs if str(pr.get("state", "")).upper() == "OPEN")
+        self._open_pr_heads = {
+            pr.get("headRefName"): pr for pr in prs
+            if str(pr.get("state", "")).upper() == "OPEN" and pr.get("headRefName")}
         self._set_subtab_badge(0, "Pull Requests", self._n_pr)
         self._emit_counts()
         self._update_pr_buttons()
@@ -694,6 +698,23 @@ class GhPanel(QWidget):
         """Vai para a sub-aba Pull Requests e inicia a criação de um PR."""
         self.tabs.setCurrentIndex(0)
         self._create_pr()
+
+    def open_pr_for(self, branch: str) -> Optional[dict]:
+        """PR aberto cuja head é ``branch`` (dos PRs carregados), ou None."""
+        if not branch:
+            return None
+        return self._open_pr_heads.get(branch)
+
+    def show_pr(self, pr: dict) -> None:
+        """Vai para a sub-aba Pull Requests e seleciona o PR informado."""
+        self.tabs.setCurrentIndex(0)
+        num = (pr or {}).get("number")
+        for row in range(self.pr_table.rowCount()):
+            item = self.pr_table.item(row, 0)
+            data = item.data(Qt.ItemDataRole.UserRole) if item else None
+            if data and data.get("number") == num:
+                self.pr_table.selectRow(row)
+                break
 
     def reload_runs(self) -> None:
         """Recarrega as execuções sem trocar de aba (para o run novo aparecer)."""

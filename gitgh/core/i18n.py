@@ -173,6 +173,9 @@ _EN: dict[str, str] = {
     "aparecer aqui.":
         "No known repository yet. Open a repository for it to show up here.",
     "Pasta não encontrada no disco.": "Folder not found on disk.",
+    "Já existe um PR aberto para esta branch.":
+        "There is already an open PR for this branch.",
+    "Ver PR": "View PR",
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",
