@@ -465,6 +465,17 @@ class MainWindow(QMainWindow):
         self.tray_close_act.toggled.connect(self._toggle_tray_on_close)
         m_notif.addAction(self.tray_close_act)
         m_notif.addSeparator()
+        a_watch = QAction(icon("view-list-tree", "folder"),
+                          "Repositórios monitorados…", self)
+        a_watch.setToolTip("Escolha quais repositórios o Octano acompanha para "
+                           "avisar sobre novidades para trazer (fetch).")
+        a_watch.triggered.connect(self._open_watched_repos)
+        m_notif.addAction(a_watch)
+        a_sync = QAction(icon("cloud-download", "download", "view-refresh"),
+                         "Atualizar repositórios agora", self)
+        a_sync.triggered.connect(self.notifier.sync_now)
+        m_notif.addAction(a_sync)
+        m_notif.addSeparator()
         a_check = QAction("Verificar agora", self)
         a_check.triggered.connect(self.notifier.check_now)
         m_notif.addAction(a_check)
@@ -1084,6 +1095,15 @@ class MainWindow(QMainWindow):
             act_show = menu.addAction(icon("window", "view-restore"),
                                       t("Abrir janela"))
             act_show.triggered.connect(self._show_from_tray)
+            menu.addSeparator()
+            act_sync = menu.addAction(icon("cloud-download", "download", "view-refresh"),
+                                      t("Atualizar repositórios"))
+            act_sync.setToolTip(t("Faz fetch nos repositórios monitorados e "
+                                  "resume o que há de novo para trazer."))
+            act_sync.triggered.connect(self.notifier.sync_now)
+            act_watch = menu.addAction(icon("view-list-tree", "folder"),
+                                       t("Repositórios monitorados…"))
+            act_watch.triggered.connect(self._open_watched_repos)
             act_check = menu.addAction(icon("view-refresh"), t("Verificar agora"))
             act_check.triggered.connect(self.notifier.check_now)
             menu.addSeparator()
@@ -1099,6 +1119,10 @@ class MainWindow(QMainWindow):
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def _open_watched_repos(self) -> None:
+        from .watched_repos_dialog import WatchedReposDialog
+        WatchedReposDialog(self.state, self).exec()
 
     def _on_tray_activated(self, reason) -> None:
         if reason == QSystemTrayIcon.ActivationReason.Trigger:

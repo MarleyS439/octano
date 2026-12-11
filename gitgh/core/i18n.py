@@ -143,6 +143,36 @@ _EN: dict[str, str] = {
     "ou sair.":
         "The window was closed, but Octano keeps running here for "
         "notifications. Use the tray icon to open it or quit.",
+    # Sincronização multi-repo (sync sob demanda)
+    "Atualizar repositórios": "Update repositories",
+    "Atualizar repositórios agora": "Update repositories now",
+    "Faz fetch nos repositórios monitorados e resume o que há de novo para trazer.":
+        "Fetches the watched repositories and summarizes what's new to pull.",
+    "Repositórios monitorados…": "Watched repositories…",
+    "Repositórios monitorados": "Watched repositories",
+    "Escolha quais repositórios o Octano acompanha para avisar sobre novidades para trazer (fetch).":
+        "Choose which repositories Octano tracks to notify about updates to pull (fetch).",
+    "Sincronizar repositórios": "Sync repositories",
+    "Nenhum repositório monitorado. Marque em Notificações › "
+    "Repositórios monitorados…":
+        "No repository is being watched. Set them in Notifications › "
+        "Watched repositories…",
+    "Sincronizando repositórios monitorados…": "Syncing watched repositories…",
+    "Repositórios sincronizados": "Repositories synced",
+    "Tudo atualizado — nada novo para trazer.":
+        "All up to date — nothing new to pull.",
+    "Novidades para trazer": "Updates to pull",
+    "repo(s) com novidades:": "repo(s) with updates:",
+    "Marque os repositórios cujas atualizações o Octano deve acompanhar. "
+    "Em 'Atualizar' na bandeja, ele faz fetch nos marcados e resume o que "
+    "há de novo para trazer.":
+        "Check the repositories whose updates Octano should track. On 'Update' "
+        "in the tray, it fetches the checked ones and summarizes what's new to "
+        "pull.",
+    "Nenhum repositório conhecido ainda. Abra um repositório para ele "
+    "aparecer aqui.":
+        "No known repository yet. Open a repository for it to show up here.",
+    "Pasta não encontrada no disco.": "Folder not found on disk.",
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",

@@ -43,6 +43,43 @@ def _head_commit(path: str) -> Optional[tuple[str, int, str]]:
         return None
 
 
+def _git(path: str, args: list[str], timeout: int = 10) -> Optional[str]:
+    try:
+        r = subprocess.run(["git", "-C", path] + args,
+                           capture_output=True, text=True, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return r.stdout.strip() if r.returncode == 0 else None
+
+
+def _fetch(path: str) -> None:
+    """Busca refs do remoto (não mexe no working tree). Falhas são ignoradas."""
+    try:
+        subprocess.run(["git", "-C", path, "fetch", "--quiet", "--all"],
+                       capture_output=True, text=True, timeout=30)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def _remote_status(path: str) -> Optional[tuple[str, int, int]]:
+    """(branch, behind, ahead) em relação ao upstream; None se não for repo."""
+    branch = _git(path, ["rev-parse", "--abbrev-ref", "HEAD"])
+    if branch is None:
+        return None
+    up = _git(path, ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"])
+    if not up:
+        return (branch, 0, 0)
+    counts = _git(path, ["rev-list", "--left-right", "--count", f"{up}...HEAD"])
+    behind = ahead = 0
+    if counts:
+        try:
+            left, right = counts.split()
+            behind, ahead = int(left), int(right)
+        except ValueError:
+            pass
+    return (branch, behind, ahead)
+
+
 class Notifier(QObject):
     notify = Signal(str, str)   # título, corpo
 
@@ -57,6 +94,7 @@ class Notifier(QObject):
         self._timer.timeout.connect(self._tick)
         self._enabled = False
         self._busy = False
+        self._sync_busy = False
         self._pushed: dict[str, str] = {}
         self._push_baseline = False
         self._run_status: dict[int, tuple] = {}
@@ -83,6 +121,51 @@ class Notifier(QObject):
     def check_now(self) -> None:
         """Verificação manual imediata (funciona mesmo com o periódico desligado)."""
         self._run()
+
+    # -------------------------------------------------- sync sob demanda (tray)
+    def sync_now(self) -> None:
+        """Faz ``git fetch`` nos repositórios monitorados e resume o que há de
+        novo para trazer (behind). Roda em segundo plano; sob demanda."""
+        if self._sync_busy:
+            return
+        watched = [p for p in self.state.project_store.watched()
+                   if p.get("path") and os.path.isdir(p["path"])]
+        if not watched:
+            self.notify.emit(
+                t("Sincronizar repositórios"),
+                t("Nenhum repositório monitorado. Marque em Notificações › "
+                  "Repositórios monitorados…"))
+            return
+        self._sync_busy = True
+        self.state.status_message.emit(
+            t("Sincronizando repositórios monitorados…"), 4000)
+        items = [(p["path"], p.get("name") or os.path.basename(p["path"].rstrip("/")))
+                 for p in watched]
+
+        def work() -> list:
+            out = []
+            for path, name in items:
+                _fetch(path)
+                st = _remote_status(path)
+                if st is not None:
+                    out.append((name, st[0], st[1], st[2]))  # name, branch, behind, ahead
+            return out
+
+        self.state.run(work, on_done=self._summarize_sync,
+                       on_error=lambda _m, _e: setattr(self, "_sync_busy", False))
+
+    def _summarize_sync(self, results: list) -> None:
+        self._sync_busy = False
+        updated = [(name, behind) for (name, _branch, behind, _ahead) in results if behind]
+        if not updated:
+            self.notify.emit(t("Repositórios sincronizados"),
+                             t("Tudo atualizado — nada novo para trazer."))
+            return
+        updated.sort(key=lambda x: x[1], reverse=True)
+        body = ", ".join(f"{name} ↓{behind}" for name, behind in updated)
+        self.notify.emit(
+            t("Novidades para trazer"),
+            f"{len(updated)} {t('repo(s) com novidades:')} {body}")
 
     def _reset_runs(self) -> None:
         self._run_status = {}

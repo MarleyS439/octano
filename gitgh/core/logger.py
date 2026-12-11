@@ -161,3 +161,19 @@ class ProjectStore(QObject):
 
     def recent(self, limit: int = 20) -> list[dict]:
         return self.projects[:limit]
+
+    def set_watch(self, path: str, on: bool) -> None:
+        """Liga/desliga o monitoramento de atualizações (sync) de um repo."""
+        path = os.path.abspath(path)
+        for p in self.projects:
+            if p.get("path") == path:
+                p["watch"] = bool(on)
+                self._save()
+                return
+
+    def is_watched(self, path: str) -> bool:
+        path = os.path.abspath(path)
+        return any(p.get("path") == path and p.get("watch") for p in self.projects)
+
+    def watched(self) -> list[dict]:
+        return [p for p in self.projects if p.get("watch")]
