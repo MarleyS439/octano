@@ -1,8 +1,9 @@
 """Shell interativo embutido, apoiado por um PTY real no Linux.
 
-Mantém um modelo simplificado de tela (trata \\r, \\b, \\t e remove sequências
-de escape ANSI), o que torna a saída de comandos — inclusive barras de
-progresso — legível sem um emulador de terminal completo.
+Mantém um modelo simplificado de tela (trata \\r, \\b, \\t, limpeza de linha e
+interpreta cores ANSI/SGR, inclusive 256 cores e truecolor), o que torna a saída
+de comandos — inclusive barras de progresso coloridas — legível e com as cores
+originais, sem um emulador de terminal completo.
 """
 from __future__ import annotations
 
@@ -14,7 +15,7 @@ import re
 
 from PySide6.QtCore import Qt, QEvent, QSocketNotifier, QTimer, QUrl
 from PySide6.QtGui import (
-    QColor, QDesktopServices, QKeyEvent, QTextCharFormat, QTextCursor,
+    QColor, QDesktopServices, QFont, QKeyEvent, QTextCharFormat, QTextCursor,
 )
 from PySide6.QtWidgets import (
     QCompleter, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
@@ -43,6 +44,19 @@ _COMPLETIONS = [
 # Só http(s): não transformar em link clicável esquemas como file:// ou ftp://,
 # que poderiam abrir um arquivo local a partir da saída de um comando.
 _URL_RE = re.compile(r"https?://[^\s'\"<>()\[\]{}]+")
+
+# Fundo e texto padrão do terminal (escuro, para as cores ANSI contrastarem).
+_TERM_BG = "#1e1e1e"
+_TERM_FG = "#d4d4d4"
+
+# 16 cores ANSI (0-7 normais, 8-15 brilhantes) — tema escuro, estilo VS Code.
+_ANSI16 = [
+    (0, 0, 0), (205, 49, 49), (13, 188, 121), (229, 229, 16),
+    (36, 114, 200), (188, 63, 188), (17, 168, 205), (229, 229, 229),
+    (102, 102, 102), (241, 76, 76), (35, 209, 139), (245, 245, 67),
+    (59, 142, 234), (214, 112, 214), (41, 184, 219), (255, 255, 255),
+]
+_CUBE = (0, 95, 135, 175, 215, 255)  # níveis do cubo 6x6x6 (índices 16-231)
 
 
 class TerminalOutput(QPlainTextEdit):
@@ -112,20 +126,37 @@ except ImportError:  # pragma: no cover - não-Linux
     _PTY_OK = False
 
 
+# Estilo de um trecho: (fg, bg, bold, italic, underline, inverse, dim).
+# fg/bg: None (padrão), int 0-255 (índice ANSI) ou (r, g, b) truecolor.
+_DEFAULT_STYLE = (None, None, False, False, False, False, False)
+
+# Um "run" é (texto, estilo); uma linha renderizada é uma lista de runs.
+Style = tuple
+Run = tuple
+
+
 class AnsiScreen:
-    """Modelo mínimo de tela que interpreta controles e descarta escapes ANSI."""
+    """Modelo mínimo de tela que interpreta controles e cores ANSI/SGR.
+
+    Guarda, por caractere da linha atual, o texto e o estilo vigente, para que a
+    renderização preserve as cores. Linhas concluídas são agrupadas em "runs"
+    (trechos de mesmo estilo) para desenhar rápido.
+    """
 
     def __init__(self, max_lines: int = 5000) -> None:
-        self.lines: list[str] = []
-        self.cur = ""
+        self.lines: list[list[Run]] = []
+        self.cur_chars: list[str] = []
+        self.cur_styles: list[Style] = []
         self.col = 0
+        self.style: Style = _DEFAULT_STYLE
         self.max_lines = max_lines
         self._state = "normal"
         self._csi = ""
 
     def reset(self) -> None:
         self.lines = []
-        self.cur = ""
+        self.cur_chars = []
+        self.cur_styles = []
         self.col = 0
 
     def feed(self, text: str) -> None:
@@ -145,6 +176,7 @@ class AnsiScreen:
                 self._state = "string"
             elif ch == "c":          # RIS — reset total
                 self.reset()
+                self.style = _DEFAULT_STYLE
                 self._state = "normal"
             elif ch in "()*+-./":    # designação de charset: consome 1 caractere
                 self._state = "charset"
@@ -181,8 +213,9 @@ class AnsiScreen:
         if ch == "\x1b":
             self._state = "esc"
         elif ch == "\n":
-            self.lines.append(self.cur)
-            self.cur = ""
+            self.lines.append(self._runs(self.cur_chars, self.cur_styles))
+            self.cur_chars = []
+            self.cur_styles = []
             self.col = 0
         elif ch == "\r":
             self.col = 0
@@ -197,20 +230,138 @@ class AnsiScreen:
             self._overwrite(ch)
 
     def _handle_csi(self, final: str) -> None:
-        # Só interpretamos a limpeza de tela; o resto é descartado.
-        if final == "J" and self._csi in ("2", "3"):
+        if final == "m":
+            self._apply_sgr(self._csi)
+        elif final == "J" and self._csi in ("2", "3"):
             self.reset()
+        elif final == "K":
+            self._erase_line(self._csi or "0")
+        elif final == "G":          # posição absoluta de coluna
+            self.col = max(0, self._csi_int(self._csi, 1) - 1)
+        elif final in ("C", "D"):   # move o cursor na linha (direita/esquerda)
+            n = self._csi_int(self._csi, 1)
+            self.col = max(0, self.col + (n if final == "C" else -n))
+
+    @staticmethod
+    def _csi_int(csi: str, default: int) -> int:
+        try:
+            return int(csi)
+        except ValueError:
+            return default
+
+    def _erase_line(self, mode: str) -> None:
+        if mode in ("", "0"):            # do cursor até o fim
+            del self.cur_chars[self.col:]
+            del self.cur_styles[self.col:]
+        elif mode == "1":                # do início até o cursor
+            for i in range(min(self.col + 1, len(self.cur_chars))):
+                self.cur_chars[i] = " "
+                self.cur_styles[i] = _DEFAULT_STYLE
+        elif mode == "2":                # linha inteira
+            self.cur_chars = []
+            self.cur_styles = []
+
+    def _apply_sgr(self, csi: str) -> None:
+        nums = csi.split(";") if csi else ["0"]
+        fg, bg, bold, italic, underline, inverse, dim = self.style
+        i = 0
+        while i < len(nums):
+            tok = nums[i].strip()
+            n = int(tok) if tok.isdigit() else 0
+            if tok == "" or n == 0:
+                fg = bg = None
+                bold = italic = underline = inverse = dim = False
+            elif n == 1:
+                bold = True
+            elif n == 2:
+                dim = True
+            elif n == 3:
+                italic = True
+            elif n == 4:
+                underline = True
+            elif n == 7:
+                inverse = True
+            elif n == 22:
+                bold = dim = False
+            elif n == 23:
+                italic = False
+            elif n == 24:
+                underline = False
+            elif n == 27:
+                inverse = False
+            elif 30 <= n <= 37:
+                fg = n - 30
+            elif n == 38:
+                fg, i = self._ext_color(nums, i)
+            elif n == 39:
+                fg = None
+            elif 40 <= n <= 47:
+                bg = n - 40
+            elif n == 48:
+                bg, i = self._ext_color(nums, i)
+            elif n == 49:
+                bg = None
+            elif 90 <= n <= 97:
+                fg = n - 90 + 8
+            elif 100 <= n <= 107:
+                bg = n - 100 + 8
+            i += 1
+        self.style = (fg, bg, bold, italic, underline, inverse, dim)
+
+    @staticmethod
+    def _ext_color(nums: list[str], i: int):
+        """Interpreta 38/48 estendido: ';5;n' (256 cores) ou ';2;r;g;b' (truecolor)."""
+        if i + 1 < len(nums):
+            mode = nums[i + 1].strip()
+            if mode == "5" and i + 2 < len(nums):
+                try:
+                    return int(nums[i + 2]), i + 2
+                except ValueError:
+                    return None, i + 2
+            if mode == "2" and i + 4 < len(nums):
+                try:
+                    return (int(nums[i + 2]), int(nums[i + 3]), int(nums[i + 4])), i + 4
+                except ValueError:
+                    return None, i + 4
+        return None, i
+
+    @staticmethod
+    def _runs(chars: list[str], styles: list[Style]) -> list[Run]:
+        runs: list[Run] = []
+        buf: list[str] = []
+        last: Optional[Style] = None
+        for ch, stl in zip(chars, styles):
+            if stl != last:
+                if buf:
+                    runs.append(("".join(buf), last))
+                buf = [ch]
+                last = stl
+            else:
+                buf.append(ch)
+        if buf:
+            runs.append(("".join(buf), last))
+        return runs
 
     def _overwrite(self, s: str) -> None:
         for ch in s:
-            if self.col < len(self.cur):
-                self.cur = self.cur[:self.col] + ch + self.cur[self.col + 1:]
+            while self.col > len(self.cur_chars):
+                self.cur_chars.append(" ")
+                self.cur_styles.append(_DEFAULT_STYLE)
+            if self.col < len(self.cur_chars):
+                self.cur_chars[self.col] = ch
+                self.cur_styles[self.col] = self.style
             else:
-                self.cur += ch
+                self.cur_chars.append(ch)
+                self.cur_styles.append(self.style)
             self.col += 1
 
+    def render_runs(self) -> list[list[Run]]:
+        return self.lines + [self._runs(self.cur_chars, self.cur_styles)]
+
     def text(self) -> str:
-        return "\n".join(self.lines + [self.cur])
+        lines = ["".join(seg for seg, _ in line) for line in self.lines]
+        lines.append("".join(self.cur_chars))
+        return "\n".join(lines)
 
 
 class TerminalPanel(QWidget):
@@ -225,6 +376,7 @@ class TerminalPanel(QWidget):
         self._hist_index = 0
         self._render_pending = False
         self._clear_on_start = True
+        self._fmt_cache: dict = {}
         self._build()
         self.state.repo_opened.connect(self._on_repo)
         QTimer.singleShot(0, self.start_shell)
@@ -239,6 +391,8 @@ class TerminalPanel(QWidget):
         self.output = TerminalOutput()
         self.output.setReadOnly(True)
         self.output.setFont(mono_font())
+        self.output.setStyleSheet(
+            f"QPlainTextEdit {{ background: {_TERM_BG}; color: {_TERM_FG}; }}")
         self.output.setMaximumBlockCount(6000)
         self.output.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.output.setFrameShape(QPlainTextEdit.Shape.NoFrame)
@@ -401,9 +555,62 @@ class TerminalPanel(QWidget):
 
     def _render(self) -> None:
         self._render_pending = False
-        self.output.setPlainText(self._screen.text())
-        sb = self.output.verticalScrollBar()
+        out = self.output
+        out.blockSignals(True)
+        out.setUpdatesEnabled(False)
+        out.clear()
+        cursor = out.textCursor()
+        cursor.movePosition(QTextCursor.MoveOperation.End)
+        first = True
+        for line in self._screen.render_runs():
+            if not first:
+                cursor.insertText("\n")
+            first = False
+            for text, style in line:
+                cursor.insertText(text, self._format_for(style))
+        out.setUpdatesEnabled(True)
+        out.blockSignals(False)
+        out._rescan_links()
+        sb = out.verticalScrollBar()
         sb.setValue(sb.maximum())
+
+    def _format_for(self, style) -> QTextCharFormat:
+        fmt = self._fmt_cache.get(style)
+        if fmt is not None:
+            return fmt
+        fg, bg, bold, italic, underline, inverse, dim = style
+        fmt = QTextCharFormat()
+        fgc = self._ansi_color(fg) if fg is not None else None
+        bgc = self._ansi_color(bg) if bg is not None else None
+        if inverse:
+            fgc, bgc = (bgc or QColor(_TERM_BG)), (fgc or QColor(_TERM_FG))
+        if dim and fgc is not None:
+            fgc = QColor(int(fgc.red() * 0.6), int(fgc.green() * 0.6),
+                         int(fgc.blue() * 0.6))
+        if fgc is not None:
+            fmt.setForeground(fgc)
+        if bgc is not None:
+            fmt.setBackground(bgc)
+        if bold:
+            fmt.setFontWeight(QFont.Weight.Bold)
+        if italic:
+            fmt.setFontItalic(True)
+        if underline:
+            fmt.setFontUnderline(True)
+        self._fmt_cache[style] = fmt
+        return fmt
+
+    @staticmethod
+    def _ansi_color(idx) -> QColor:
+        if isinstance(idx, tuple):
+            return QColor(*idx)
+        if idx < 16:
+            return QColor(*_ANSI16[idx])
+        if idx < 232:
+            c = idx - 16
+            return QColor(_CUBE[(c // 36) % 6], _CUBE[(c // 6) % 6], _CUBE[c % 6])
+        v = 8 + (idx - 232) * 10
+        return QColor(v, v, v)
 
     def _on_shell_exit(self) -> None:
         if self._notifier:
