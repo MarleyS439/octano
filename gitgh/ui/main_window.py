@@ -140,6 +140,7 @@ class MainWindow(QMainWindow):
         self._last_push_ts = 0.0
         self._suggestion_key = ""
         self._dismissed_key = ""
+        self._wf_recent_run = False  # run detectado no GitHub após o último push
         return self.suggestion_bar
 
     def _build_conflict_banner(self) -> QFrame:
@@ -542,14 +543,49 @@ class MainWindow(QMainWindow):
                 and args[0] == "git" and args[1] == "push"
                 and "--delete" not in args):
             self._last_push_ts = time.monotonic()
-            # A atualização pós-mutação recalcula a sugestão; força o caso.
+            self._wf_recent_run = False
             if self._dismissed_key == "workflow":
                 self._dismissed_key = ""
+            # O run só aparece no GitHub alguns segundos depois do push e pode
+            # ser um workflow implícito (ex.: GitHub Pages), sem arquivo local.
+            # Checamos algumas vezes, pois alguns completam em poucos segundos.
+            for ms in (4000, 12000, 25000):
+                QTimer.singleShot(ms, self._check_recent_run)
 
     def _repo_has_workflows(self) -> bool:
         root = self.state.repo_root
         return bool(root and os.path.isdir(
             os.path.join(root, ".github", "workflows")))
+
+    def _check_recent_run(self) -> None:
+        """Pergunta ao GitHub se há um run ativo/recente após o push."""
+        if (self._wf_recent_run or not self.state.has_repo
+                or not self.state.gh.installed()):
+            return
+        gh = self.state.gh
+        self.state.run(lambda: gh.run_list(limit=10),
+                       on_done=self._on_recent_runs)
+
+    def _on_recent_runs(self, runs) -> None:
+        import datetime as _dt
+        now = _dt.datetime.now(_dt.timezone.utc)
+        found = False
+        for r in (runs or []):
+            status = (r.get("status") or "").lower()
+            if status and status != "completed":   # queued / in_progress …
+                found = True
+                break
+            created = r.get("createdAt") or ""
+            try:
+                ts = _dt.datetime.fromisoformat(created.replace("Z", "+00:00"))
+                if (now - ts).total_seconds() < 180:  # criado agora há pouco
+                    found = True
+                    break
+            except ValueError:
+                pass
+        if found and not self._wf_recent_run:
+            self._wf_recent_run = True
+            self._update_header()  # recomputa a sugestão → mostra "workflow"
 
     def _toggle_suggestions(self, on: bool) -> None:
         self._suggestions_on = on
@@ -586,7 +622,7 @@ class MainWindow(QMainWindow):
     def _compute_suggestion(self, s):
         """Retorna (chave, texto, rótulo_do_botão, callback) do próximo passo."""
         gh_ok = self.state.gh.installed()
-        recent_push = (time.monotonic() - self._last_push_ts) < 30
+        recent_push = (time.monotonic() - self._last_push_ts) < 120
         if s.files:
             n = len(s.files)
             return ("commit",
@@ -611,7 +647,8 @@ class MainWindow(QMainWindow):
                     t("Esta branch ainda não foi publicada."),
                     t("Publicar (push -u)"),
                     lambda: self._quick("push"))
-        if recent_push and self._repo_has_workflows() and gh_ok:
+        if (recent_push and gh_ok
+                and (self._wf_recent_run or self._repo_has_workflows())):
             return ("workflow",
                     t("Push enviado. Um workflow pode ter sido disparado."),
                     t("Ver Workflows"), self._goto_workflows)
