@@ -134,6 +134,7 @@ _EN: dict[str, str] = {
     "commit(s) serão enviados": "commit(s) will be pushed",
     "Selecione um commit para ver as alterações.":
         "Select a commit to see the changes.",
+    "execução(ões) ativa(s)": "active run(s)",
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",

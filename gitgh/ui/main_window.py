@@ -33,7 +33,7 @@ from .status_panel import StatusPanel
 from .terminal import TerminalPanel
 from .theme import app_icon, icon, status_color, tray_icon
 from .token_dialog import TokenDialog
-from .widgets import SuggestionBar
+from .widgets import SuggestionBar, set_tab_badge
 
 # Ramos tratados como "base" (não sugerimos abrir PR a partir deles).
 _BASE_BRANCHES = {"main", "master", "develop", "trunk", "stable"}
@@ -698,6 +698,8 @@ class MainWindow(QMainWindow):
         self.state.status_message.connect(lambda t, ms: self.statusBar().showMessage(t, ms))
         self.state.error.connect(self._on_error)
         self.state.runner.command_logged.connect(self._on_command_logged)
+        self.gh_panel.counts_changed.connect(self._on_gh_counts)
+        self.state.repo_closed.connect(lambda: self._set_changes_badge(0))
 
     # ------------------------------------------------------------- repositório
     def _open_dialog(self) -> None:
@@ -799,9 +801,25 @@ class MainWindow(QMainWindow):
                 extras.append(f"{len(s.files)} {t('alteração(ões)')}")
             self.branch_label.setText(("  ·  ".join(extras)) if extras else "")
             self._update_conflict_banner(len(s.conflicted))
+            self._set_changes_badge(len(s.files))
             self._refresh_suggestion(s)
 
         self.state.run(work, on_done=done)
+
+    def _set_changes_badge(self, count: int) -> None:
+        set_tab_badge(self.tabs, self.tabs.indexOf(self.status_panel),
+                      t("Alterações"), count)
+
+    def _on_gh_counts(self, prs: int, issues: int, runs: int) -> None:
+        total = prs + issues + runs
+        idx = self.tabs.indexOf(self.gh_panel)
+        set_tab_badge(self.tabs, idx, t("GitHub"), total)
+        if total:
+            self.tabs.setTabToolTip(
+                idx, f"{prs} PR · {issues} issue(s) · {runs} "
+                     + t("execução(ões) ativa(s)"))
+        else:
+            self.tabs.setTabToolTip(idx, "")
 
     def _update_conflict_banner(self, count: int) -> None:
         if count > 0:

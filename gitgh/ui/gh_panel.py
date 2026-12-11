@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from ..core.i18n import t
 from ..core.state import AppState
 from .theme import open_url, setup_resizable_columns, status_color
-from .widgets import LinkedTextOutput
+from .widgets import LinkedTextOutput, set_tab_badge
 
 
 def _login(obj) -> str:
@@ -116,13 +116,32 @@ class _CreateIssueDialog(QDialog):
 class GhPanel(QWidget):
     # Pede à janela principal para abrir a aba Histórico (após mesclar um PR).
     open_history = Signal()
+    # Totais para badges nas abas: (PRs abertos, issues abertas, execuções ativas).
+    counts_changed = Signal(int, int, int)
 
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
+        self._n_pr = 0
+        self._n_issue = 0
+        self._n_run = 0
         self._build()
         self.state.repo_opened.connect(lambda _p: self.reload())
         self.state.refresh_requested.connect(self.reload)
+        self.state.repo_closed.connect(self._reset_counts)
+
+    def _set_subtab_badge(self, index: int, base: str, count: int) -> None:
+        set_tab_badge(self.tabs, index, t(base), count)
+
+    def _emit_counts(self) -> None:
+        self.counts_changed.emit(self._n_pr, self._n_issue, self._n_run)
+
+    def _reset_counts(self) -> None:
+        self._n_pr = self._n_issue = self._n_run = 0
+        self._set_subtab_badge(0, "Pull Requests", 0)
+        self._set_subtab_badge(1, "Issues", 0)
+        self._set_subtab_badge(2, "Workflows", 0)
+        self._emit_counts()
 
     def _build(self) -> None:
         root = QVBoxLayout(self)
@@ -363,6 +382,9 @@ class GhPanel(QWidget):
             self.pr_table.setItem(row, 4, st_item)
             self.pr_table.setItem(row, 5, QTableWidgetItem(pr.get("reviewDecision", "") or "—"))
         self.pr_table.setSortingEnabled(True)
+        self._n_pr = sum(1 for pr in prs if str(pr.get("state", "")).upper() == "OPEN")
+        self._set_subtab_badge(0, "Pull Requests", self._n_pr)
+        self._emit_counts()
 
     def _on_pr_select(self) -> None:
         pr = self._current_row(self.pr_table)
@@ -570,6 +592,9 @@ class GhPanel(QWidget):
             st.setForeground(QBrush(self._state_color(it.get("state", ""))))
             self.issue_table.setItem(row, 4, st)
         self.issue_table.setSortingEnabled(True)
+        self._n_issue = sum(1 for it in issues if str(it.get("state", "")).upper() == "OPEN")
+        self._set_subtab_badge(1, "Issues", self._n_issue)
+        self._emit_counts()
 
     def _on_issue_select(self) -> None:
         it = self._current_row(self.issue_table)
@@ -661,6 +686,10 @@ class GhPanel(QWidget):
             self.run_table.setItem(row, 4, QTableWidgetItem(r.get("event", "")))
             self.run_table.setItem(row, 5, QTableWidgetItem((r.get("createdAt") or "")[:19].replace("T", " ")))
         self.run_table.setSortingEnabled(True)
+        active = {"queued", "in_progress", "waiting", "requested", "pending"}
+        self._n_run = sum(1 for r in runs if str(r.get("status", "")).lower() in active)
+        self._set_subtab_badge(2, "Workflows", self._n_run)
+        self._emit_counts()
 
     @staticmethod
     def _run_icon(r: dict) -> str:

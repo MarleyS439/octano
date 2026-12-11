@@ -16,6 +16,16 @@ from .theme import open_url, status_color
 _URL_RE = re.compile(r"https?://[^\s'\"<>()\[\]{}]+")
 
 
+def set_tab_badge(tabs, index: int, label: str, count: int) -> None:
+    """Mostra um contador na aba: ``label (n)`` quando ``count`` > 0, senão só ``label``.
+
+    ``label`` já deve vir traduzido (passe ``t(\"...\")``). Índice inválido é ignorado.
+    """
+    if index < 0:
+        return
+    tabs.setTabText(index, f"{label}  ({count})" if count else label)
+
+
 class LinkedTextOutput(QPlainTextEdit):
     """Saída de texto só-leitura que destaca URLs http(s) e as abre com
     Ctrl+clique — assim não é preciso copiar o link inteiro.
