@@ -383,7 +383,7 @@ class MainWindow(QMainWindow):
         m_repo.addSeparator()
         a_quit = QAction("Sair", self)
         a_quit.setShortcut(QKeySequence.StandardKey.Quit)
-        a_quit.triggered.connect(self.close)
+        a_quit.triggered.connect(self._quit_app)
         m_repo.addAction(a_quit)
 
         m_act = bar.addMenu("&Ações")
@@ -454,6 +454,16 @@ class MainWindow(QMainWindow):
         self.notif_commits_act.toggled.connect(
             lambda on: setattr(self.notifier, "watch_commits", on))
         m_notif.addAction(self.notif_commits_act)
+        m_notif.addSeparator()
+        self.tray_close_act = QAction("Minimizar para a bandeja ao fechar", self)
+        self.tray_close_act.setCheckable(True)
+        self.tray_close_act.setChecked(self._tray_on_close)
+        self.tray_close_act.setEnabled(self.tray is not None)
+        self.tray_close_act.setToolTip(
+            "Ao fechar a janela, o Octano continua rodando na bandeja do sistema "
+            "para manter as notificações. Use 'Sair' para encerrar de vez.")
+        self.tray_close_act.toggled.connect(self._toggle_tray_on_close)
+        m_notif.addAction(self.tray_close_act)
         m_notif.addSeparator()
         a_check = QAction("Verificar agora", self)
         a_check.triggered.connect(self.notifier.check_now)
@@ -1062,6 +1072,10 @@ class MainWindow(QMainWindow):
     def _build_notifications(self) -> None:
         self.notifier = Notifier(self.state, self)
         self.notifier.notify.connect(self._show_notification)
+        self._force_quit = False
+        self._tray_hint_shown = False
+        self._tray_on_close = bool(
+            QSettings().value("tray/minimize_on_close", True, type=bool))
         self.tray = None
         if QSystemTrayIcon.isSystemTrayAvailable():
             self.tray = QSystemTrayIcon(tray_icon(), self)
@@ -1075,7 +1089,7 @@ class MainWindow(QMainWindow):
             menu.addSeparator()
             act_quit = menu.addAction(icon("application-exit", "window-close"),
                                       t("Sair"))
-            act_quit.triggered.connect(self.close)
+            act_quit.triggered.connect(self._quit_app)
             self.tray.setContextMenu(menu)
             self._tray_menu = menu
             self.tray.activated.connect(self._on_tray_activated)
@@ -1155,7 +1169,31 @@ class MainWindow(QMainWindow):
             self.history_panel.diff.refresh_palette()
         super().changeEvent(event)
 
+    def _toggle_tray_on_close(self, on: bool) -> None:
+        self._tray_on_close = on
+        QSettings().setValue("tray/minimize_on_close", on)
+
+    def _quit_app(self) -> None:
+        """Encerra de verdade (ignora a minimização para a bandeja)."""
+        self._force_quit = True
+        self.close()
+
     def closeEvent(self, event) -> None:  # noqa: N802 - API Qt
+        # Fechar a janela apenas a esconde na bandeja; o app segue rodando para
+        # as notificações. Só encerra de fato via 'Sair' (ou sem bandeja).
+        if (not self._force_quit and self._tray_on_close
+                and self.tray is not None and self.tray.isVisible()):
+            event.ignore()
+            self.hide()
+            if not self._tray_hint_shown:
+                self._tray_hint_shown = True
+                self.tray.showMessage(
+                    t("Octano continua na bandeja"),
+                    t("A janela foi fechada, mas o Octano segue rodando aqui "
+                      "para as notificações. Use o ícone da bandeja para abrir "
+                      "ou sair."),
+                    QSystemTrayIcon.MessageIcon.Information, 6000)
+            return
         self.notifier.set_enabled(False)
         if self.tray is not None:
             self.tray.hide()

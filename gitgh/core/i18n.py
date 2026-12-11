@@ -135,6 +135,14 @@ _EN: dict[str, str] = {
     "Selecione um commit para ver as alterações.":
         "Select a commit to see the changes.",
     "execução(ões) ativa(s)": "active run(s)",
+    # Bandeja do sistema
+    "Minimizar para a bandeja ao fechar": "Minimize to tray on close",
+    "Octano continua na bandeja": "Octano is still in the tray",
+    "A janela foi fechada, mas o Octano segue rodando aqui "
+    "para as notificações. Use o ícone da bandeja para abrir "
+    "ou sair.":
+        "The window was closed, but Octano keeps running here for "
+        "notifications. Use the tray icon to open it or quit.",
     "Enviar (push)": "Push",
     "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
     "Atualizar (pull)": "Update (pull)",
