@@ -82,6 +82,30 @@ repositório e sugere exatamente a próxima ação deste fluxo — commitar, pub
 acompanhar o CI, abrir PR. Você não precisa decorar a ordem: é só seguir a
 sugestão. Para desligar, use <b>Ver → “Sugerir próximos passos”</b>.</p>
 
+<h3>No time (colaborativo): o que muda</h3>
+<p>O esqueleto é o mesmo GitHub Flow; o que entra é a <b>sincronização com o
+trabalho dos outros</b> e a <b>revisão</b>:</p>
+<ul>
+<li><b>Atualize antes de enviar.</b> Se o remoto tem commits novos (de colegas),
+faça <code>pull</code> antes do <code>push</code> — o git recusa um push
+desatualizado. <i>No Octano:</i> a barra sugere <b>“Atualizar (pull)”</b> quando
+há commits novos no remoto.</li>
+<li><b>Mantenha sua branch perto da <code>main</code>.</b> Enquanto seu PR está
+aberto, a <code>main</code> anda. Traga a <code>main</code> para a sua branch de
+tempos em tempos (merge ou rebase) para evitar um conflitão no fim.</li>
+<li><b>Peça revisão e não mescle sozinho.</b> Marque revisores no PR; só faça o
+merge depois de <b>aprovado</b> e com o <b>CI verde</b>. Em projetos sérios,
+proteja a <code>main</code> (branch protection) exigindo revisão e CI.</li>
+<li><b>Responda à revisão com novos commits.</b> Não abra outro PR: empurre
+commits na mesma branch e o PR se atualiza sozinho.</li>
+<li><b>Resolva conflitos cedo.</b> Quanto antes você integrar a <code>main</code>,
+menores os conflitos. <i>No Octano:</i> conflitos aparecem no banner, com o
+resolvedor dedicado.</li>
+</ul>
+<p><b>Merge ou rebase para trazer a <code>main</code>?</b> O <i>merge</i> é mais
+seguro (preserva o histórico); o <i>rebase</i> deixa a história linear, mas só o
+use em branch que é só sua.</p>
+
 <h3>Regras de bolso</h3>
 <ul>
 <li>Um objetivo por branch; um assunto por commit.</li>
@@ -525,6 +549,30 @@ workflow.</li>
 state and suggests exactly the next action of this flow — commit, publish, watch
 CI, open PR. You don't need to memorize the order: just follow the suggestion.
 To turn it off, use <b>View → “Suggest next steps”</b>.</p>
+
+<h3>On a team (collaborative): what changes</h3>
+<p>The skeleton is the same GitHub Flow; what gets added is <b>syncing with
+other people's work</b> and <b>review</b>:</p>
+<ul>
+<li><b>Update before you push.</b> If the remote has new commits (from
+teammates), <code>pull</code> before <code>push</code> — git rejects an
+out-of-date push. <i>In Octano:</i> the bar suggests <b>“Update (pull)”</b> when
+there are new commits on the remote.</li>
+<li><b>Keep your branch close to <code>main</code>.</b> While your PR is open,
+<code>main</code> moves on. Bring <code>main</code> into your branch now and then
+(merge or rebase) to avoid a big conflict at the end.</li>
+<li><b>Ask for review and don't merge alone.</b> Request reviewers on the PR;
+only merge once <b>approved</b> and with <b>CI green</b>. On serious projects,
+protect <code>main</code> (branch protection) requiring review and CI.</li>
+<li><b>Answer the review with new commits.</b> Don't open another PR: push
+commits to the same branch and the PR updates itself.</li>
+<li><b>Resolve conflicts early.</b> The sooner you integrate <code>main</code>,
+the smaller the conflicts. <i>In Octano:</i> conflicts show in the banner, with
+the dedicated resolver.</li>
+</ul>
+<p><b>Merge or rebase to bring in <code>main</code>?</b> <i>Merge</i> is safer
+(it preserves history); <i>rebase</i> keeps history linear, but only use it on a
+branch that is yours alone.</p>
 
 <h3>Rules of thumb</h3>
 <ul>

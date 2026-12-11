@@ -593,6 +593,12 @@ class MainWindow(QMainWindow):
                     f"{n} {t('arquivo(s) com alterações.')}",
                     t("Revisar e commitar"),
                     lambda: self.tabs.setCurrentWidget(self.status_panel))
+        if s.behind:
+            # Trabalho em equipe: integre o que já está no remoto antes de seguir.
+            return ("pull",
+                    f"{s.behind} {t('commit(s) novo(s) no remoto.')}",
+                    t("Atualizar (pull)"),
+                    lambda: self._quick("pull"))
         if s.ahead:
             return ("push",
                     f"{s.ahead} {t('commit(s) ainda não enviados.')}",

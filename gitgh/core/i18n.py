@@ -123,6 +123,8 @@ _EN: dict[str, str] = {
     "Revisar e commitar": "Review and commit",
     "commit(s) ainda não enviados.": "commit(s) not pushed yet.",
     "Enviar (push)": "Push",
+    "commit(s) novo(s) no remoto.": "new commit(s) on the remote.",
+    "Atualizar (pull)": "Update (pull)",
     "Esta branch ainda não foi publicada.": "This branch hasn't been published yet.",
     "Publicar (push -u)": "Publish (push -u)",
     "Push enviado. Um workflow pode ter sido disparado.":
