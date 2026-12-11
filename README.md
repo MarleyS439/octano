@@ -1,80 +1,77 @@
-# Octano — Gerenciador Git + GitHub (KDE Plasma / PySide6)
+<div align="center">
+  <img src="gitgh/assets/app-icon.svg" width="96" height="96" alt="Octano icon" />
+  <h1>Octano</h1>
+  <p><strong>Gerenciador completo de Git e GitHub CLI para KDE Plasma</strong></p>
+  <p>
+    <a href="https://github.com/MarleyS439/octano/actions/workflows/ci.yml"><img src="https://github.com/MarleyS439/octano/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+    <a href="https://github.com/MarleyS439/octano/releases/latest"><img src="https://img.shields.io/github/v/release/MarleyS439/octano" alt="Latest release" /></a>
+    <img src="https://img.shields.io/badge/Desktop-KDE%20Plasma%206-1D99F3.svg" alt="KDE Plasma 6" />
+    <img src="https://img.shields.io/badge/PySide6-6.6%2B-41CD52.svg" alt="PySide6 6.6+" />
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-lightgrey.svg" alt="License: MIT" /></a>
+  </p>
+  <p>
+    <a href="https://marleys439.github.io/octano/"><strong>Website</strong></a> ·
+    <a href="https://github.com/MarleyS439/octano/releases/latest"><strong>Download</strong></a> ·
+    <a href="https://marleys439.github.io/">Mais apps</a>
+  </p>
+</div>
 
-Aplicativo de desktop robusto para gerenciar **git** e o **GitHub CLI (`gh`)**,
-construído em PySide6 e integrado ao tema Breeze do KDE Plasma (claro/escuro
-automático). Oferece diffs finos (unificado e lado a lado com realce por
-palavra), histórico, gerência de ramos, operações de GitHub, um terminal
-interativo real e registro completo de todos os comandos executados.
+---
 
-## Destaques
+**Octano** é um aplicativo desktop nativo para **KDE Plasma** (**Python / PySide6 / Qt 6 / Breeze**) que gerencia repositórios **git** e o **GitHub CLI (`gh`)** sem caixa-preta: cada botão executa o comando real do `git` ou `gh` como o seu usuário, com registro completo de saída, código de retorno e duração.
 
-- **Visão geral** — painel com resumo do repositório (branch, upstream,
-  ahead/behind, contagem de alterações, remotos, stashes, tags, último fetch,
-  commits recentes) e ações rápidas (fetch/pull/push).
-- **Alterações** — área de preparo (staging) com seções (conflito, índice,
-  modificado, não rastreado), commit (amend, sign-off, sem hooks),
-  *Commit & Push* e **stage/unstage/descarte por arquivo e por hunk**.
-- **Diff fino e elegante** — modo **unificado** e **lado a lado**, ambos com
-  **realce de sintaxe multi-linguagem** (Python, C/C++/Java/JS/TS/Go/Rust, shell,
-  SQL, CSS, YAML, JSON…), **numeração de linhas** (colunas antiga/nova no
-  unificado) e **realce intra-linha por palavra**; opções de contexto (`-U`),
-  ignorar espaços (`-w`), ignorar linhas em branco, diff por palavra e quebra de
-  linha.
-- **Resolução de conflitos de merge** — diálogo dedicado que lista os arquivos
-  em conflito, mostra cada bloco (nossa/deles/base, estilo diff3), permite
-  escolher por bloco (ours/theirs/ambos/base) ou pelo arquivo inteiro, edição
-  manual do resultado, marcação como resolvido (stage) e *abortar merge*.
-- **Configuração de token pela UI** — menu **Conta → Configurar token do
-  GitHub**: cola um Personal Access Token (enviado ao `gh` via stdin, sem passar
-  por histórico/log), opção de `gh auth setup-git`, ver status e logout; também
-  configuração de identidade (nome/e-mail), local ou global.
-- **Histórico** — tabela de commits com refs, filtro, detalhes, diff do commit
-  e menu de contexto (checkout, branch/tag aqui, cherry-pick, revert,
-  reset soft/mixed/hard, copiar hash); **alternância de disposição** (lista
-  acima/abaixo ou lado a lado); o diff do commit mostra só as alterações (sem o
-  cabeçalho do commit, que já aparece nos detalhes) e um **navegador de
-  arquivos** para commits com vários arquivos.
-- **Visão geral** com painéis redimensionáveis (resumo ↔ commits recentes).
-- **Ramos** — branches locais e remotas, tags e stashes, com checkout, merge,
-  rebase, renomear, excluir (local/remoto), push, criar/aplicar/descartar
-  stash, criar/excluir/push de tags.
-- **GitHub** — pull requests (listar, ver, checkout, criar, merge com método,
-  fechar, abrir no navegador), issues (listar, ver, criar, fechar/reabrir),
-  execuções de workflow (listar, ver log, reexecutar, cancelar) e informações
-  do repositório + autenticação.
-- **Terminal interativo** — shell real apoiado por PTY (usa seu `$SHELL`),
-  interface minimalista (apenas saída + linha de comando); histórico (↑/↓),
-  Ctrl+C / Ctrl+D / Ctrl+L e demais ações no menu de contexto (clique direito);
-  tratamento de ANSI e barras de progresso; **banners de inicialização**
-  (fastfetch/neofetch no rc) **são limpos automaticamente**; **largura limitada**
-  (ajusta o tamanho do PTY à área visível, até 160 colunas); **URLs clicáveis**
-  (destaque + Ctrl+clique para abrir no navegador).
-- **Registro + rastreamento** — toda execução de git/gh é cronometrada,
-  registrada em memória, espelhada em arquivo por sessão
-  (`~/.local/share/gitgh-manager/logs/`) e visível no painel *Registro* com
-  filtro, detalhes de stdout/stderr e exportação. Os repositórios abertos são
-  rastreados em `~/.local/share/gitgh-manager/projects.json` (recentes).
-- **Robustez** — todas as operações rodam fora da thread de interface (pool de
-  threads), timeouts, tratamento de binário/renomeado/conflito, e falhas
-  toleradas com elegância quando `gh` não está instalado ou autenticado.
+A interface segue o idioma do sistema (**português do Brasil** e **inglês**; force com `GITGH_LANG=pt` ou `GITGH_LANG=en`) e acompanha automaticamente o tema **Breeze Claro/Escuro**.
+
+## Capturas de tela
+
+<p align="center">
+  <img src="docs/screenshots/overview.png" width="49%" alt="Visão geral do repositório no Breeze Claro" />
+  <img src="docs/screenshots/changes.png" width="49%" alt="Alterações e diffs por palavra no Breeze Claro" />
+  <img src="docs/screenshots/history-dark.png" width="49%" alt="Grafo de histórico no Breeze Escuro" />
+  <img src="docs/screenshots/terminal-dark.png" width="49%" alt="Terminal integrado no Breeze Escuro" />
+</p>
+
+Todas as telas (claro e escuro) estão em [`docs/screenshots/`](docs/screenshots/).
+
+## Recursos
+
+1. **Visão geral e barra de próximo passo**
+   * Resumo do repositório (branch, upstream, `ahead/behind`, contagem de alterações, remotos, stashes, tags, último fetch, commits recentes) e ações rápidas (`Fetch`, `Pull`, `Pull --rebase`, `Push`, `Push --force-with-lease`).
+   * **Barra única de próximo passo** que acompanha o fluxo recomendado: commitar alterações, atualizar (*pull*), ver e enviar commits pendentes, acompanhar workflows após o push e abrir/visualizar Pull Requests.
+   * **Badges de contagem** nas abas e sub-abas e atualização automática quando arquivos ou metadados do `.git` mudam externamente ou ao focar a janela.
+2. **Alterações e diffs finos**
+   * Área de preparo (*staging*) dividida por estado (conflito, índice, modificado, não rastreado), com **stage/unstage/descarte por arquivo e por trecho (hunk)**, `amend`, `sign-off`, sem hooks e *Commit & Push*.
+   * Visualizador de diff **unificado** e **lado a lado**, com **realce de sintaxe multi-linguagem**, numeração de linhas (antiga/nova), **realce intra-linha por palavra** e opções de contexto (`-U`), ignorar espaços (`-w`), linhas em branco e quebra de linha.
+3. **Resolução de conflitos em três vias**
+   * Diálogo dedicado que percorre cada bloco conflitante (*seu*, *deles* e *base* comum, estilo `diff3`), permite escolher um lado, ambos ou editar manualmente o resultado, marcar como resolvido e continuar ou abortar o merge.
+4. **Histórico**
+   * Grafo de commits com autores, datas, refs, filtro, alternância de layout (acima/abaixo ou lado a lado), navegador de arquivos do commit e menu de contexto (`checkout`, criar branch/tag, `cherry-pick`, `revert`, `reset` soft/mixed/hard, copiar hash).
+5. **Ramos, tags e stashes**
+   * Árvore única com branches locais e remotas, tags e stashes, com menus de contexto ricos: criar a partir de qualquer base, renomear, excluir (local/remoto), `merge`, `rebase`, `push`, definir upstream, stash antes do pull, aplicar/pop/descartar stashes e criar/enviar/excluir tags.
+6. **GitHub via `gh`**
+   * Pull requests (listar, ver, checkout, criar com seletores de Base/Head, merge com método, fechar, abrir no navegador), issues (listar, ver, criar, fechar/reabrir), workflows (execuções em andamento fixadas no topo, ver log, reexecutar, cancelar), botão **Meus repositórios** para listar e clonar direto do GitHub, além de configuração de token via `stdin` e logout.
+7. **Terminal integrado e registro de comandos**
+   * Shell interativo real via PTY (`$SHELL`) com suporte completo a **cores ANSI/SGR**, histórico (`↑`/`↓`), ajuste de largura e URLs clicáveis (`Ctrl+clique`).
+   * Painel **Registro** com histórico completo de cada comando `git`/`gh` executado (stdout, stderr, código de saída e tempo), salvo em `~/.local/share/octano/logs/`.
+8. **Integração com o Plasma e bandeja do sistema**
+   * Fechar a janela minimiza para a **bandeja do sistema** (opcional), com **sync multi-repo** sob demanda ou periódico em segundo plano e notificações de novos commits, PRs e workflows.
+   * Botão **Abrir no editor** na barra de ferramentas: detecta editores instalados (VS Code, Zed, Kate, IntelliJ, PyCharm, Sublime… via `PATH` ou Flatpak) e permite escolher qualquer aplicativo.
 
 ## Requisitos
 
 - Python ≥ 3.10
-- PySide6 ≥ 6.6 (instalado automaticamente pelos passos abaixo)
-- `git` no PATH
-- `gh` (opcional, para o painel GitHub) — instale de <https://cli.github.com>
-
-O idioma segue o do sistema (**português** ou **inglês**); force com
-`GITGH_LANG=pt` ou `GITGH_LANG=en` se quiser.
+- PySide6 ≥ 6.6 (no KDE Plasma, recomenda-se o pacote da distribuição para manter o tema Breeze nativo)
+- `git` no `PATH`
+- `gh` (opcional, para o painel GitHub) — <https://cli.github.com>
 
 ## Instalação
 
-Instalação completa para o usuário atual (pacote + lançador no menu + ícone),
-sem `sudo`, funciona em qualquer distro Linux:
+Instalação completa para o usuário atual (pacote + lançador no menu + ícone), sem `sudo`, preservando automaticamente o `PySide6`/tema Breeze do sistema quando disponível:
 
 ```bash
-./install.sh        # usa pipx se disponível, senão pip --user
+git clone https://github.com/MarleyS439/octano.git
+cd octano
+./install.sh        # usa pipx (--system-site-packages) ou pip --user
 ```
 
 Para remover: `./uninstall.sh`.
@@ -82,8 +79,8 @@ Para remover: `./uninstall.sh`.
 ### Alternativas
 
 ```bash
-# Via pip (cria o comando octano)
-pip install --user .
+# Instalação isolada via pipx mantendo o tema Breeze (quando PySide6 está no sistema)
+pipx install --system-site-packages --pip-args="--no-deps" git+https://github.com/MarleyS439/octano.git
 octano
 
 # Ou rodar direto do código-fonte, sem instalar
@@ -92,29 +89,21 @@ python3 run.py /caminho/repo   # ou abra um repositório específico
 python3 -m gitgh               # equivalente
 ```
 
-> Se instalar com `pip --user`/`pipx`, garanta que `~/.local/bin` esteja no
-> `PATH` para usar o comando `octano` no terminal.
-
-## Abrir no editor / IDE
-
-A barra de ferramentas tem **Abrir no editor**: detecta automaticamente os
-editores instalados (VS Code, Zed, Kate, IntelliJ, PyCharm, Sublime… via PATH
-ou Flatpak), lembra o último usado e inclui **Outro aplicativo…** para escolher
-qualquer app (comando, executável ou arquivo `.desktop`).
+> Garanta que `~/.local/bin` esteja no `PATH` para usar o comando `octano` no terminal (ou `octano doctor` para diagnosticar `git` e `gh`).
 
 ## Atalhos
 
-| Atalho      | Ação                        |
-|-------------|-----------------------------|
-| `F5`        | Atualizar tudo              |
-| `Ctrl+O`    | Abrir repositório           |
-| `Ctrl+1..7` | Alternar entre as abas      |
-| `Ctrl+Q`    | Sair                        |
-| `↑` / `↓`   | Histórico no terminal       |
+| Atalho      | Ação                   |
+|-------------|------------------------|
+| `F5`        | Atualizar tudo         |
+| `Ctrl+O`    | Abrir repositório      |
+| `Ctrl+1..7` | Alternar entre as abas |
+| `Ctrl+Q`    | Sair                   |
+| `↑` / `↓`   | Histórico no terminal  |
 
 ## Arquitetura
 
-```
+```text
 gitgh/
 ├── app.py              bootstrap da QApplication
 ├── core/
@@ -125,9 +114,10 @@ gitgh/
 │   ├── diffparse.py    parser de diff + lado a lado + diff por palavra
 │   ├── models.py       modelos de dados
 │   ├── logger.py       log de sessão + rastreamento de projetos
+│   ├── notifier.py     monitoramento em segundo plano (bandeja)
 │   └── state.py        estado global + barramento de sinais
 └── ui/
-    ├── main_window.py  janela, barra de ferramentas, menus, status
+    ├── main_window.py  janela, barra de próximo passo, menus e watcher
     ├── dashboard.py    visão geral
     ├── status_panel.py staging + commit + diff
     ├── diff_view.py    visualizador de diff (unificado / lado a lado)
@@ -139,18 +129,6 @@ gitgh/
     ├── highlighter.py   realce de diff
     └── theme.py         cores adaptáveis (Breeze claro/escuro)
 ```
-
-Toda operação que modifica o repositório emite `refresh_requested`, de modo que
-todos os painéis se mantêm sincronizados automaticamente.
-
-## Observações
-
-- O terminal usa seu shell de login (`$SHELL`). Em um shell recém-instalado e
-  sem configuração (ex.: `zsh` sem `~/.zshrc`), o assistente de primeira
-  execução do próprio shell pode aparecer — isso é comportamento do shell, não
-  do aplicativo.
-- O realce de cor dos diffs do git é removido e recolorido pelo aplicativo para
-  acompanhar o tema do sistema.
 
 ## Licença
 
