@@ -154,7 +154,7 @@
               <h3 data-i18n="f1Title">Overview at a Glance</h3>
             </div>
             <p data-i18n="f1Desc">
-              Branch, upstream and HEAD, how many files are staged, modified, untracked or conflicted, stashes, tags and the last fetch, next to your most recent commits. One click runs Fetch, Pull, Pull --rebase, Push or Push --force-with-lease.
+              Branch, upstream and HEAD, pending-action badges, stashes, tags and last fetch, next to your commits and an outgoing-commits preview. A smart next-step bar guides you through commit, pull, push, workflow watch and PR creation.
             </p>
           </article>
 
@@ -190,7 +190,7 @@
               <h3 data-i18n="f4Title">Branches, Tags &amp; Stashes</h3>
             </div>
             <p data-i18n="f4Desc">
-              Local and remote branches, tags and stashes in one tree. Create, rename, delete, merge, rebase, push and set upstream; check out remote tracking branches; apply, pop or drop stashes — with confirmation before anything destructive.
+              Local and remote branches, tags and stashes in one tree with rich context menus. Create from any base, rename, delete, merge, rebase, push and set upstream; stash before pull, apply, pop or drop — with confirmation before anything destructive.
             </p>
           </article>
 
@@ -202,7 +202,7 @@
               <h3 data-i18n="f5Title">Terminal &amp; Command Log</h3>
             </div>
             <p data-i18n="f5Desc">
-              A real interactive terminal inside the window for anything the panels do not cover, and a log that records every git and gh command Octano runs, with its output, exit code and timing.
+              A real interactive ANSI-colored terminal inside the window for anything the panels do not cover, and a log that records every git and gh command Octano runs, with its output, exit code and timing.
             </p>
           </article>
 
@@ -214,7 +214,7 @@
               <h3 data-i18n="f6Title">GitHub, via gh</h3>
             </div>
             <p data-i18n="f6Desc">
-              Sign in with the official GitHub CLI, browse and clone your repositories, open pull requests and issues, and watch workflow runs — using your own gh authentication. The token dialog passes your PAT to gh through stdin only.
+              Sign in with the official GitHub CLI, browse and clone from My Repositories, open PRs and issues, watch workflow runs (with in-progress runs pinned at the top), and optionally minimize to the tray for on-demand or periodic multi-repo sync.
             </p>
           </article>
         </div>
@@ -399,11 +399,11 @@ cd octano
             <div class="pane-head">
               <div>
                 <h3 data-i18n="pipxTitle">Isolated install with pipx</h3>
-                <p data-i18n-html="pipxNote">Installs Octano and its dependencies in an isolated environment and puts the <code>octano</code> command on your <code>PATH</code>. Run <code>octano</code>, or <code>octano doctor</code> to check git and gh.</p>
+                <p data-i18n-html="pipxNote">Installs Octano in an isolated environment and puts <code>octano</code> on your <code>PATH</code>. On KDE/Linux with system <code>PySide6</code>, pass <code>--system-site-packages --pip-args="--no-deps"</code> to keep the native Breeze theme.</p>
               </div>
             </div>
             <div class="code-wrap">
-              <pre><code id="cmd-pipx">pipx install git+https://github.com/MarleyS439/octano.git
+              <pre><code id="cmd-pipx">pipx install --system-site-packages --pip-args="--no-deps" git+https://github.com/MarleyS439/octano.git
 octano</code></pre>
               <button type="button" class="copy-btn" data-copy="cmd-pipx" data-i18n="btnCopy">Copy</button>
             </div>
@@ -441,7 +441,7 @@ python3 run.py   # or: python3 -m gitgh</code></pre>
         <a href="https://github.com/MarleyS439/octano" target="_blank" rel="noopener noreferrer" data-i18n="footRepo">Repository</a>
         <a href="https://github.com/MarleyS439/octano/releases" target="_blank" rel="noopener noreferrer">Releases</a>
         <a href="https://github.com/MarleyS439/octano/issues" target="_blank" rel="noopener noreferrer">Issues</a>
-        <a href="https://github.com/MarleyS439/octano/blob/main/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footLicenseLink">License</a>
+        <a href="https://github.com/MarleyS439/octano/blob/master/LICENSE" target="_blank" rel="noopener noreferrer" data-i18n="footLicenseLink">License</a>
         <a href="https://marleys439.github.io/" data-i18n="footApps">All apps</a>
       </div>
       <p class="footer-note" data-i18n="footNote">Octano is an independent project, not made by KDE or GitHub, Inc. KDE® and Plasma® are trademarks of KDE e.V. GitHub® is a trademark of GitHub, Inc.</p>
