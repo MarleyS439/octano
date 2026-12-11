@@ -46,6 +46,9 @@ _EN: dict[str, str] = {
     "&Repositório": "&Repository", "Abrir…": "Open…", "Abrir": "Open",
     "Clonar…": "Clone…", "Inicializar aqui…": "Initialize here…",
     "Meus repositórios (GitHub)…": "My repositories (GitHub)…",
+    "Meus repositórios": "My repositories",
+    "Ver todos os seus repositórios do GitHub e clonar (Ctrl+Shift+R)":
+        "See all your GitHub repositories and clone (Ctrl+Shift+R)",
     "Recentes": "Recent", "  Recentes: ": "  Recent: ", "Sair": "Quit",
     "&Ações": "&Actions", "Resolver conflitos…": "Resolve conflicts…",
     "&Conta": "&Account", "Configurar token do GitHub…": "Configure GitHub token…",

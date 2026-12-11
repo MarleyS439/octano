@@ -177,6 +177,14 @@ class MainWindow(QMainWindow):
         self.open_action.triggered.connect(self._open_dialog)
         tb.addAction(self.open_action)
 
+        # Ver todos os repositórios do GitHub e clonar o escolhido.
+        self.browse_action = QAction(icon("github", "applications-internet"),
+                                     "Meus repositórios", self)
+        self.browse_action.setToolTip(
+            "Ver todos os seus repositórios do GitHub e clonar (Ctrl+Shift+R)")
+        self.browse_action.triggered.connect(self._open_repo_browser)
+        tb.addAction(self.browse_action)
+
         tb.addWidget(QLabel("  Recentes: "))
         self.recent_combo = QComboBox()
         self.recent_combo.setMinimumWidth(320)
