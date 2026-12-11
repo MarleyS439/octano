@@ -311,6 +311,8 @@ class GhPanel(QWidget):
         # Colunas redimensionáveis pelo usuário (arraste), com a coluna de
         # conteúdo preenchendo o espaço restante.
         setup_resizable_columns(table, stretch_col, widths)
+        # Ordenação ao clicar no cabeçalho (como no Histórico).
+        table.setSortingEnabled(True)
 
     def reload(self) -> None:
         if not self.state.has_repo:
@@ -340,11 +342,13 @@ class GhPanel(QWidget):
                        busy_msg="Carregando PRs…")
 
     def _fill_prs(self, prs: list) -> None:
+        self.pr_table.setSortingEnabled(False)
         self.pr_table.setRowCount(0)
         for pr in prs:
             row = self.pr_table.rowCount()
             self.pr_table.insertRow(row)
-            num = QTableWidgetItem(str(pr.get("number", "")))
+            num = QTableWidgetItem()
+            num.setData(Qt.ItemDataRole.DisplayRole, int(pr.get("number") or 0))
             num.setData(Qt.ItemDataRole.UserRole, pr)
             self.pr_table.setItem(row, 0, num)
             self.pr_table.setItem(row, 1, QTableWidgetItem(pr.get("title", "")))
@@ -358,6 +362,7 @@ class GhPanel(QWidget):
             st_item.setForeground(QBrush(self._state_color(pr.get("state", ""))))
             self.pr_table.setItem(row, 4, st_item)
             self.pr_table.setItem(row, 5, QTableWidgetItem(pr.get("reviewDecision", "") or "—"))
+        self.pr_table.setSortingEnabled(True)
 
     def _on_pr_select(self) -> None:
         pr = self._current_row(self.pr_table)
@@ -549,11 +554,13 @@ class GhPanel(QWidget):
                        busy_msg="Carregando issues…")
 
     def _fill_issues(self, issues: list) -> None:
+        self.issue_table.setSortingEnabled(False)
         self.issue_table.setRowCount(0)
         for it in issues:
             row = self.issue_table.rowCount()
             self.issue_table.insertRow(row)
-            num = QTableWidgetItem(str(it.get("number", "")))
+            num = QTableWidgetItem()
+            num.setData(Qt.ItemDataRole.DisplayRole, int(it.get("number") or 0))
             num.setData(Qt.ItemDataRole.UserRole, it)
             self.issue_table.setItem(row, 0, num)
             self.issue_table.setItem(row, 1, QTableWidgetItem(it.get("title", "")))
@@ -562,6 +569,7 @@ class GhPanel(QWidget):
             st = QTableWidgetItem(it.get("state", ""))
             st.setForeground(QBrush(self._state_color(it.get("state", ""))))
             self.issue_table.setItem(row, 4, st)
+        self.issue_table.setSortingEnabled(True)
 
     def _on_issue_select(self) -> None:
         it = self._current_row(self.issue_table)
@@ -637,6 +645,7 @@ class GhPanel(QWidget):
         self._load_runs()
 
     def _fill_runs(self, runs: list) -> None:
+        self.run_table.setSortingEnabled(False)
         self.run_table.setRowCount(0)
         for r in runs:
             row = self.run_table.rowCount()
@@ -651,6 +660,7 @@ class GhPanel(QWidget):
             self.run_table.setItem(row, 3, QTableWidgetItem(r.get("headBranch", "")))
             self.run_table.setItem(row, 4, QTableWidgetItem(r.get("event", "")))
             self.run_table.setItem(row, 5, QTableWidgetItem((r.get("createdAt") or "")[:19].replace("T", " ")))
+        self.run_table.setSortingEnabled(True)
 
     @staticmethod
     def _run_icon(r: dict) -> str:

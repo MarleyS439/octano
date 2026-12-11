@@ -4,8 +4,30 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass
 
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QIcon, QPalette
 from PySide6.QtWidgets import QApplication, QHeaderView, QTableWidget
+
+
+class _ShiftWheelHScroll(QObject):
+    """Faz Shift+roda do mouse rolar horizontalmente numa área com scroll."""
+
+    def __init__(self, area) -> None:
+        super().__init__(area)
+        self._area = area
+        area.viewport().installEventFilter(self)
+
+    def eventFilter(self, obj, event) -> bool:  # noqa: N802
+        if (event.type() == QEvent.Type.Wheel
+                and (event.modifiers() & Qt.KeyboardModifier.ShiftModifier)):
+            bar = self._area.horizontalScrollBar()
+            if bar is not None:
+                d = event.angleDelta()
+                delta = d.y() if d.y() else d.x()
+                if delta:
+                    bar.setValue(bar.value() - delta)
+                    return True
+        return False
 
 _ASSETS = os.path.join(os.path.dirname(os.path.dirname(__file__)), "assets")
 
@@ -26,6 +48,10 @@ def setup_resizable_columns(table: QTableWidget, stretch_col: int,
         hh.setSectionResizeMode(i, QHeaderView.ResizeMode.Interactive)
     for i, w in enumerate(widths):
         table.setColumnWidth(i, w if w else (320 if i == stretch_col else 120))
+    # Shift+roda do mouse rola horizontalmente (colunas podem transbordar).
+    if not table.property("_shift_hscroll"):
+        _ShiftWheelHScroll(table)
+        table.setProperty("_shift_hscroll", True)
 
 
 def open_url(url: str) -> bool:
