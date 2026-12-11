@@ -84,11 +84,12 @@ def _cmd_recent() -> int:
 
     app = QCoreApplication.instance() or QCoreApplication(sys.argv)
     # Mesmos nomes do app gráfico, para ler o mesmo projects.json.
-    app.setApplicationName("gitgh-manager")
-    app.setOrganizationName("gitgh")
+    app.setApplicationName("octano")
+    app.setOrganizationName("octano")
 
-    from .core.logger import ProjectStore
+    from .core.logger import ProjectStore, migrate_legacy
 
+    migrate_legacy()
     rows = ProjectStore().recent()
     rows = [r for r in rows if os.path.isdir(r.get("path", ""))]
     if not rows:
@@ -209,13 +210,16 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
         os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
 
     app = QApplication(sys.argv)
-    # Nome interno/dados mantidos (preserva recentes e configurações);
-    # a marca visível é "Octano".
-    app.setApplicationName("gitgh-manager")
+    app.setApplicationName("octano")
     app.setApplicationDisplayName("Octano")
-    app.setOrganizationName("gitgh")
+    app.setOrganizationName("octano")
     app.setDesktopFileName("octano")
     app.setWindowIcon(app_icon())
+
+    # Migra dados/configurações do nome antigo (gitgh-manager) antes de abrir
+    # o estado, o log de sessão ou ler qualquer QSettings.
+    from .core.logger import migrate_legacy
+    migrate_legacy()
 
     state = AppState()
     window = MainWindow(state)

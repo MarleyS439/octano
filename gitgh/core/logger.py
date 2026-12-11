@@ -3,17 +3,18 @@
 - :class:`SessionLog` mantém todos os comandos executados em memória e os
   espelha em disco (um arquivo por sessão).
 - :class:`ProjectStore` guarda os repositórios conhecidos, com estatísticas de
-  uso, em ``~/.local/share/gitgh-manager/projects.json``.
+  uso, em ``~/.local/share/octano/projects.json``.
 """
 from __future__ import annotations
 
 import json
 import os
 import re
+import shutil
 from datetime import datetime
 from typing import Optional
 
-from PySide6.QtCore import QObject, QStandardPaths, Signal
+from PySide6.QtCore import QObject, Signal
 
 from .runner import CommandResult
 
@@ -30,12 +31,74 @@ def _redact(text: str) -> str:
     return _SECRET_RE.sub("«oculto»", text)
 
 
+def _data_home() -> str:
+    return os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+
+
+def _config_home() -> str:
+    return os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+
+
 def _data_dir() -> str:
-    base = QStandardPaths.writableLocation(QStandardPaths.StandardLocation.AppDataLocation)
-    if not base:
-        base = os.path.expanduser("~/.local/share/gitgh-manager")
-    os.makedirs(base, exist_ok=True)
-    return base
+    path = os.path.join(_data_home(), "octano")
+    os.makedirs(path, exist_ok=True)
+    return path
+
+
+# Locais antigos (antes do rename gitgh-manager → Octano), para migração única.
+_LEGACY_DATA_DIRS = ("gitgh/gitgh-manager", "gitgh-manager")
+_LEGACY_SETTINGS = ("gitgh/gitgh-manager.conf",)
+
+
+def migrate_legacy() -> list[str]:
+    """Migra dados e configurações do nome antigo (``gitgh-manager``) para
+    ``octano``.
+
+    Copia (mantendo o original como backup) apenas quando o destino ainda não
+    tem conteúdo; é idempotente, então rodar de novo não faz nada. Deve ser
+    chamada no início, antes de abrir ``SessionLog``/``ProjectStore``/``QSettings``.
+    Retorna uma lista legível do que foi migrado.
+    """
+    done: list[str] = []
+
+    # 1) Dados: logs/ e projects.json
+    new_data = os.path.join(_data_home(), "octano")
+    has_new = (os.path.exists(os.path.join(new_data, "projects.json"))
+               or os.path.isdir(os.path.join(new_data, "logs")))
+    if not has_new:
+        for rel in _LEGACY_DATA_DIRS:
+            old = os.path.join(_data_home(), rel)
+            if os.path.isdir(old) and os.listdir(old):
+                os.makedirs(new_data, exist_ok=True)
+                for entry in os.listdir(old):
+                    src = os.path.join(old, entry)
+                    dst = os.path.join(new_data, entry)
+                    if os.path.exists(dst):
+                        continue
+                    try:
+                        if os.path.isdir(src):
+                            shutil.copytree(src, dst)
+                        else:
+                            shutil.copy2(src, dst)
+                    except OSError:
+                        pass
+                done.append(f"dados → {new_data}")
+                break
+
+    # 2) Configurações: arquivo .conf do QSettings
+    new_cfg = os.path.join(_config_home(), "octano", "octano.conf")
+    if not os.path.exists(new_cfg):
+        for rel in _LEGACY_SETTINGS:
+            old_cfg = os.path.join(_config_home(), rel)
+            if os.path.isfile(old_cfg):
+                try:
+                    os.makedirs(os.path.dirname(new_cfg), exist_ok=True)
+                    shutil.copy2(old_cfg, new_cfg)
+                    done.append(f"configurações → {new_cfg}")
+                except OSError:
+                    pass
+                break
+    return done
 
 
 class SessionLog(QObject):
