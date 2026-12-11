@@ -425,6 +425,11 @@ class Git:
     def delete_remote_branch(self, remote: str, name: str) -> CommandResult:
         return self._run(["push", remote, "--delete", name], check=True, timeout=300)
 
+    def delete_remote_tag(self, remote: str, name: str) -> CommandResult:
+        # refs/tags/… evita ambiguidade quando branch e tag têm o mesmo nome.
+        return self._run(["push", remote, "--delete", f"refs/tags/{name}"],
+                         check=True, timeout=300)
+
     def merge(self, ref: str, no_ff: bool = False, squash: bool = False) -> CommandResult:
         args = ["merge"]
         if no_ff:

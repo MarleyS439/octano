@@ -224,11 +224,16 @@ class BranchPanel(QWidget):
             self._act(menu, f"Mesclar em {self._current_branch}", lambda: self._merge(b.name))
             self._act(menu, f"Rebase de {self._current_branch} sobre esta",
                       lambda: self._rebase(b.name))
-            menu.addSeparator()
+        self._act(menu, "Nova branch a partir desta…", lambda: self._branch_from_ref(b.name))
+        menu.addSeparator()
         self._act(menu, "Renomear…", lambda: self._rename(b.name))
         self._act(menu, "Ver o que será enviado…", lambda: self._show_outgoing(b))
         self._act(menu, "Push", lambda: self._push_branch(b))
-        self._act(menu, "Push (definir upstream)", lambda: self._push_branch(b, upstream=True))
+        # "definir upstream" só faz sentido quando a branch ainda não rastreia.
+        if not b.upstream:
+            self._act(menu, "Push (definir upstream)", lambda: self._push_branch(b, upstream=True))
+        menu.addSeparator()
+        self._act(menu, "Copiar nome", lambda: self._copy_name(b.name))
         if not is_current:
             menu.addSeparator()
             self._act(menu, "Excluir", lambda: self._delete_branch(b.name, force=False))
@@ -237,18 +242,31 @@ class BranchPanel(QWidget):
     def _remote_menu(self, menu: QMenu, b: BranchInfo) -> None:
         self._act(menu, "Checkout (branch de rastreio)", lambda: self._checkout_remote(b))
         self._act(menu, f"Mesclar em {self._current_branch}", lambda: self._merge(b.name))
+        self._act(menu, "Nova branch local a partir desta…",
+                  lambda: self._branch_from_ref(b.name))
+        menu.addSeparator()
+        self._act(menu, "Copiar nome", lambda: self._copy_name(b.name))
         menu.addSeparator()
         self._act(menu, "Excluir no remoto", lambda: self._delete_remote(b))
 
     def _tag_menu(self, menu: QMenu, tag: str) -> None:
-        self._act(menu, "Checkout", lambda: self._checkout(tag))
+        self._act(menu, "Nova branch a partir desta tag…",
+                  lambda: self._branch_from_ref(tag))
+        self._act(menu, "Checkout (HEAD destacado)", lambda: self._checkout(tag))
+        self._act(menu, "Ver alterações (git show)…", lambda: self._show_ref(tag))
+        menu.addSeparator()
+        self._act(menu, "Copiar nome", lambda: self._copy_name(tag))
         self._act(menu, "Push da tag", lambda: self._push_tag(tag))
         menu.addSeparator()
-        self._act(menu, "Excluir tag", lambda: self._delete_tag(tag))
+        self._act(menu, "Excluir tag (local)", lambda: self._delete_tag(tag))
+        self._act(menu, "Excluir no remoto (origin)", lambda: self._delete_tag_remote(tag))
 
     def _stash_menu(self, menu: QMenu, s: Stash) -> None:
         self._act(menu, "Aplicar (apply)", lambda: self._stash_apply(s, pop=False))
         self._act(menu, "Aplicar e remover (pop)", lambda: self._stash_apply(s, pop=True))
+        self._act(menu, "Ver alterações (git show)…", lambda: self._show_ref(s.name))
+        menu.addSeparator()
+        self._act(menu, "Copiar nome", lambda: self._copy_name(s.name))
         menu.addSeparator()
         self._act(menu, "Descartar (drop)", lambda: self._stash_drop(s))
 
@@ -330,6 +348,52 @@ class BranchPanel(QWidget):
         git = self.state.git
         self.state.run_mutation(lambda: git.tag_delete(tag),
                                 success_msg=f"Tag {tag} excluída.", busy_msg="Excluindo tag…")
+
+    def _delete_tag_remote(self, tag: str, remote: str = "origin") -> None:
+        if not self._confirm(f"Excluir a tag {tag} no remoto {remote}?"):
+            return
+        git = self.state.git
+        self.state.run_mutation(
+            lambda: git.delete_remote_tag(remote, tag),
+            success_msg=f"Tag {tag} excluída em {remote}.",
+            busy_msg="Excluindo tag no remoto…")
+
+    def _branch_from_ref(self, ref: str) -> None:
+        """Cria (e faz checkout de) uma nova branch a partir de um ref qualquer."""
+        name, ok = QInputDialog.getText(
+            self, f"Nova branch a partir de {ref}", "Nome da nova branch:")
+        name = (name or "").strip()
+        if not ok or not name:
+            return
+        git = self.state.git
+        self.state.run_mutation(
+            lambda: git.create_branch(name, start=ref, checkout=True),
+            success_msg=f"Branch {name} criada a partir de {ref}.",
+            busy_msg="Criando branch…")
+
+    def _copy_name(self, text: str) -> None:
+        from PySide6.QtWidgets import QApplication
+        QApplication.clipboard().setText(text)
+        self.state.status_message.emit(f"Copiado: {text}", 3000)
+
+    def _show_ref(self, ref: str) -> None:
+        """Abre um diálogo mostrando as alterações do ref (git show)."""
+        from PySide6.QtWidgets import QDialog, QVBoxLayout
+        from .diff_view import DiffView
+        git = self.state.git
+        dlg = QDialog(self)
+        dlg.setWindowTitle(f"{ref} — alterações")
+        dlg.resize(840, 600)
+        lay = QVBoxLayout(dlg)
+        lay.setContentsMargins(0, 0, 0, 0)
+        view = DiffView()
+        view.set_hunk_context("none")
+        view.allow_free_resize()
+        lay.addWidget(view)
+        self.state.run(lambda: git.show(ref),
+                       on_done=lambda text: view.render_diff(text, title=ref),
+                       busy_msg="Carregando…")
+        dlg.exec()
 
     def _stash_apply(self, s: Stash, pop: bool) -> None:
         git = self.state.git
