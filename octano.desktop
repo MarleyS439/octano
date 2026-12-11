@@ -8,6 +8,6 @@ Exec=octano %f
 Icon=octano
 Terminal=false
 Categories=Development;RevisionControl;Qt;
-Keywords=git;github;gh;diff;vcs;octano;
+Keywords=git;github;gh;diff;vcs;
 StartupNotify=true
 StartupWMClass=octano

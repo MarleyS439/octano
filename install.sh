@@ -23,6 +23,10 @@ install -m644 "$here/gitgh/assets/app-icon.svg" "$icons/octano.svg"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps" || true
 command -v gtk-update-icon-cache   >/dev/null 2>&1 && \
     gtk-update-icon-cache -qtf "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" 2>/dev/null || true
+# KDE Plasma: reconstrói o cache do menu (senão o lançador só aparece ao relogar).
+for kb in kbuildsycoca6 kbuildsycoca5; do
+    command -v "$kb" >/dev/null 2>&1 && { "$kb" >/dev/null 2>&1 || true; break; }
+done
 
 echo
 echo "Pronto! Execute com 'octano' ou pelo menu de aplicativos."

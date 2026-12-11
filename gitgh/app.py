@@ -37,6 +37,7 @@ Uso:
 Opções:
   --lang pt|en            Força o idioma da interface nesta execução.
   -f, --foreground        Mantém a janela presa ao terminal (depuração).
+  --setup-desktop         (Re)registra o lançador no menu e atualiza os caches.
   -V, --version           Mostra a versão e sai.
   -h, --help              Mostra esta ajuda e sai.
 
@@ -187,6 +188,13 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
     if _should_detach(foreground):
         _detach_from_terminal()
 
+    # Auto-registro no menu de aplicativos (idempotente; só age se algo mudou).
+    try:
+        from .desktop import ensure_integration
+        ensure_integration()
+    except Exception:
+        pass
+
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
 
@@ -234,6 +242,9 @@ def main() -> int:
     if any(a in ("-V", "--version") for a in args):
         print(f"Octano {__version__}")
         return 0
+    if "--setup-desktop" in args:
+        from .desktop import setup_desktop_cli
+        return setup_desktop_cli()
 
     # Extrai --lang [pt|en] e -f/--foreground; separa o resto (subcomando/caminhos).
     rest: list[str] = []
