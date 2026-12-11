@@ -627,6 +627,11 @@ class GhPanel(QWidget):
         self.tabs.setCurrentIndex(2)
         self._load_runs()
 
+    def start_create_pr(self) -> None:
+        """Vai para a sub-aba Pull Requests e inicia a criação de um PR."""
+        self.tabs.setCurrentIndex(0)
+        self._create_pr()
+
     def reload_runs(self) -> None:
         """Recarrega as execuções sem trocar de aba (para o run novo aparecer)."""
         self._load_runs()

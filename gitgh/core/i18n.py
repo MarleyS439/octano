@@ -114,8 +114,21 @@ _EN: dict[str, str] = {
     "Mostra o log apenas dos passos que falharam":
         "Shows the log of failed steps only",
     "Reexecutar": "Re-run", "Cancelar execução": "Cancel run",
-    "Push enviado — acompanhe o workflow na aba Workflows.":
-        "Push sent — follow the workflow in the Workflows tab.",
+    # Barra de "próximo passo" (fluxo de desenvolvimento)
+    "Sugerir próximos passos": "Suggest next steps",
+    "Dispensar sugestão": "Dismiss suggestion",
+    "arquivo(s) com alterações.": "file(s) with changes.",
+    "Revisar e commitar": "Review and commit",
+    "commit(s) ainda não enviados.": "commit(s) not pushed yet.",
+    "Enviar (push)": "Push",
+    "Esta branch ainda não foi publicada.": "This branch hasn't been published yet.",
+    "Publicar (push -u)": "Publish (push -u)",
+    "Push enviado. Um workflow pode ter sido disparado.":
+        "Push sent. A workflow may have been triggered.",
+    "Ver Workflows": "View Workflows",
+    "Branch publicada. Abrir um Pull Request?":
+        "Branch published. Open a Pull Request?",
+    "Abrir PR": "Open PR",
     "Status de autenticação atual:": "Current authentication status:",
     "Autenticar": "Authenticate", "Sair (logout)": "Sign out (logout)",
     "Atualizar status": "Refresh status", "Novo Pull Request": "New Pull Request",

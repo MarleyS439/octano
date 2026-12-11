@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import re
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QTextCharFormat, QTextCursor
-from PySide6.QtWidgets import QPlainTextEdit, QTextEdit
+from PySide6.QtWidgets import (
+    QFrame, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QTextEdit,
+    QToolButton,
+)
 
 from .theme import open_url, status_color
 
@@ -74,3 +77,63 @@ class LinkedTextOutput(QPlainTextEdit):
                 open_url(url)
                 return
         super().mousePressEvent(event)
+
+
+class SuggestionBar(QFrame):
+    """Barra de 'próximo passo' do fluxo de desenvolvimento.
+
+    Mesma aparência e comportamento para TODAS as sugestões (commitar, enviar
+    push, acompanhar workflow, abrir PR, ...): um texto, um botão de ação e um
+    botão de dispensar. O controlador decide o que sugerir; este widget só
+    apresenta de forma consistente.
+    """
+
+    dismissed = Signal()  # emitido só quando o usuário clica em dispensar (✕)
+
+    def __init__(self, parent=None) -> None:
+        super().__init__(parent)
+        self.setObjectName("suggestionBar")
+        acc = status_color("accent")
+        bg = f"rgba({acc.red()}, {acc.green()}, {acc.blue()}, 30)"
+        self.setStyleSheet(
+            f"#suggestionBar {{ background: {bg}; "
+            f"border-left: 3px solid {acc.name()}; }}")
+        self._callback = None
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 5, 8, 5)
+        self._icon = QLabel("💡")
+        self._text = QLabel("")
+        self._text.setWordWrap(True)
+        self._action = QPushButton("")
+        self._action.clicked.connect(self._fire)
+        self._close = QToolButton()
+        self._close.setText("✕")
+        self._close.setAutoRaise(True)
+        self._close.setToolTip("Dispensar sugestão")
+        self._close.clicked.connect(self._user_dismiss)
+        lay.addWidget(self._icon)
+        lay.addWidget(self._text, 1)
+        lay.addWidget(self._action)
+        lay.addWidget(self._close)
+        self.setVisible(False)
+
+    def show_suggestion(self, text: str, action_text: str, callback) -> None:
+        self._text.setText(text)
+        self._action.setText(action_text)
+        self._callback = callback
+        self.setVisible(True)
+
+    def dismiss(self) -> None:
+        """Esconde a barra (uso programático, sem emitir 'dismissed')."""
+        self._callback = None
+        self.setVisible(False)
+
+    def _user_dismiss(self) -> None:
+        self.dismiss()
+        self.dismissed.emit()
+
+    def _fire(self) -> None:
+        cb = self._callback
+        self.dismiss()
+        if cb:
+            cb()

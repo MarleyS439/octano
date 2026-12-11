@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from typing import Optional
 
 from PySide6.QtCore import Qt, QEvent, QSettings, QTimer
@@ -32,6 +33,10 @@ from .status_panel import StatusPanel
 from .terminal import TerminalPanel
 from .theme import app_icon, icon, status_color, tray_icon
 from .token_dialog import TokenDialog
+from .widgets import SuggestionBar
+
+# Ramos tratados como "base" (não sugerimos abrir PR a partir deles).
+_BASE_BRANCHES = {"main", "master", "develop", "trunk", "stable"}
 
 
 def _tilde_path(path: str) -> str:
@@ -123,8 +128,17 @@ class MainWindow(QMainWindow):
         cv.setContentsMargins(0, 0, 0, 0)
         cv.setSpacing(0)
         cv.addWidget(self._build_conflict_banner())
+        cv.addWidget(self._build_suggestion_bar())
         cv.addWidget(self.tabs, 1)
         self.setCentralWidget(container)
+
+    def _build_suggestion_bar(self) -> QWidget:
+        self.suggestion_bar = SuggestionBar()
+        self.suggestion_bar.dismissed.connect(self._on_suggestion_dismissed)
+        self._last_push_ts = 0.0
+        self._suggestion_key = ""
+        self._dismissed_key = ""
+        return self.suggestion_bar
 
     def _build_conflict_banner(self) -> QFrame:
         warn = status_color("warn")
@@ -392,6 +406,17 @@ class MainWindow(QMainWindow):
             a.setShortcut(QKeySequence(f"Ctrl+{i+1}"))
             a.triggered.connect(lambda _c=False, idx=i: self.tabs.setCurrentIndex(idx))
             m_view.addAction(a)
+        m_view.addSeparator()
+        self.suggest_act = QAction("Sugerir próximos passos", self)
+        self.suggest_act.setCheckable(True)
+        self._suggestions_on = bool(
+            QSettings().value("flow/suggestions", True, type=bool))
+        self.suggest_act.setChecked(self._suggestions_on)
+        self.suggest_act.setToolTip(
+            "Mostra uma barra com o próximo passo sugerido do fluxo "
+            "(commitar, enviar, acompanhar workflow, abrir PR…)")
+        self.suggest_act.toggled.connect(self._toggle_suggestions)
+        m_view.addAction(self.suggest_act)
 
         m_notif = bar.addMenu("&Notificações")
         self.notif_enable_act = QAction("Ativar notificações", self)
@@ -503,31 +528,100 @@ class MainWindow(QMainWindow):
         """Abre a aba Histórico (usado após mesclar um PR)."""
         self.tabs.setCurrentWidget(self.history_panel)
 
-    # ----------------------------------------------- acompanhar CI após push
+    # --------------------------------------------- barra de "próximo passo"
     def _on_command_logged(self, result) -> None:
-        """Detecta um 'git push' bem-sucedido para acompanhar o workflow (CI)."""
+        """Detecta um 'git push' bem-sucedido para então sugerir o CI."""
         args = list(getattr(result, "args", []) or [])
         if (getattr(result, "ok", False) and len(args) >= 2
                 and args[0] == "git" and args[1] == "push"
                 and "--delete" not in args):
-            self._follow_workflow_after_push()
+            self._last_push_ts = time.monotonic()
+            # A atualização pós-mutação recalcula a sugestão; força o caso.
+            if self._dismissed_key == "workflow":
+                self._dismissed_key = ""
 
     def _repo_has_workflows(self) -> bool:
         root = self.state.repo_root
         return bool(root and os.path.isdir(
             os.path.join(root, ".github", "workflows")))
 
-    def _follow_workflow_after_push(self) -> None:
-        """Após um push, se o repo tem workflows, leva para a aba Workflows."""
-        if not self._repo_has_workflows() or not self.state.gh.installed():
+    def _toggle_suggestions(self, on: bool) -> None:
+        self._suggestions_on = on
+        QSettings().setValue("flow/suggestions", on)
+        if not on:
+            self.suggestion_bar.dismiss()
+            self._suggestion_key = ""
+        elif self.state.has_repo:
+            self._update_header()
+
+    def _on_suggestion_dismissed(self) -> None:
+        """Usuário fechou a sugestão: não reexibe a mesma até o estado mudar."""
+        self._dismissed_key = self._suggestion_key
+
+    def _refresh_suggestion(self, s) -> None:
+        """Calcula e mostra o próximo passo do fluxo a partir do estado atual.
+
+        Todas as sugestões (commitar, enviar, acompanhar workflow, abrir PR)
+        passam pela MESMA barra, com a mesma aparência e comportamento.
+        """
+        if (not getattr(self, "_suggestions_on", True)
+                or not self.state.has_repo or s.conflicted):
+            # Conflitos têm o banner dedicado acima da barra.
+            self._suggestion_key = ""
+            self.suggestion_bar.dismiss()
             return
+        key, text, action, cb = self._compute_suggestion(s)
+        self._suggestion_key = key
+        if not key or key == self._dismissed_key:
+            self.suggestion_bar.dismiss()
+            return
+        self.suggestion_bar.show_suggestion(text, action, cb)
+
+    def _compute_suggestion(self, s):
+        """Retorna (chave, texto, rótulo_do_botão, callback) do próximo passo."""
+        gh_ok = self.state.gh.installed()
+        recent_push = (time.monotonic() - self._last_push_ts) < 30
+        if s.files:
+            n = len(s.files)
+            return ("commit",
+                    f"{n} {t('arquivo(s) com alterações.')}",
+                    t("Revisar e commitar"),
+                    lambda: self.tabs.setCurrentWidget(self.status_panel))
+        if s.ahead:
+            return ("push",
+                    f"{s.ahead} {t('commit(s) ainda não enviados.')}",
+                    t("Enviar (push)"),
+                    lambda: self._quick("push"))
+        branch0 = s.branch or ""
+        if (not s.upstream and branch0 and branch0 not in _BASE_BRANCHES
+                and not recent_push):
+            return ("publish",
+                    t("Esta branch ainda não foi publicada."),
+                    t("Publicar (push -u)"),
+                    lambda: self._quick("push"))
+        if recent_push and self._repo_has_workflows() and gh_ok:
+            return ("workflow",
+                    t("Push enviado. Um workflow pode ter sido disparado."),
+                    t("Ver Workflows"), self._goto_workflows)
+        branch = s.branch or ""
+        if gh_ok and s.upstream and branch and branch not in _BASE_BRANCHES:
+            return ("pr",
+                    t("Branch publicada. Abrir um Pull Request?"),
+                    t("Abrir PR"), self._start_create_pr)
+        return ("", "", "", None)
+
+    def _goto_workflows(self) -> None:
+        """Vai para a aba Workflows e acompanha o run recém-disparado."""
         self.tabs.setCurrentWidget(self.gh_panel)
         self.gh_panel.show_runs()
-        self.state.status_message.emit(
-            t("Push enviado — acompanhe o workflow na aba Workflows."), 6000)
         # O run demora alguns segundos para aparecer no GitHub; recarrega depois.
         QTimer.singleShot(6000, self.gh_panel.reload_runs)
         QTimer.singleShot(16000, self.gh_panel.reload_runs)
+
+    def _start_create_pr(self) -> None:
+        """Vai para a aba GitHub → Pull Requests e inicia a criação de um PR."""
+        self.tabs.setCurrentWidget(self.gh_panel)
+        self.gh_panel.start_create_pr()
 
     def _connect_state(self) -> None:
         self.state.repo_opened.connect(self._on_repo_opened)
@@ -638,6 +732,7 @@ class MainWindow(QMainWindow):
                 extras.append(f"{len(s.files)} {t('alteração(ões)')}")
             self.branch_label.setText(("  ·  ".join(extras)) if extras else "")
             self._update_conflict_banner(len(s.conflicted))
+            self._refresh_suggestion(s)
 
         self.state.run(work, on_done=done)
 
