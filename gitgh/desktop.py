@@ -1,14 +1,5 @@
-"""Integração com o menu de aplicativos (lançador .desktop + ícone).
-
-O objetivo é que, em QUALQUER forma de instalação (``pip install``, ``pipx`` ou
-``install.sh``), o Octano apareça no menu de aplicativos — na categoria
-*Desenvolvimento* — sem passos manuais. Para isso:
-
-* o app se auto-registra na primeira inicialização após uma instalação
-  (:func:`ensure_integration`), escrevendo o ``.desktop`` e o ícone nas pastas
-  XDG do usuário quando estão ausentes ou desatualizados; e
-* reconstrói os caches do sistema, inclusive o do **KDE Plasma**
-  (``kbuildsycoca``) — sem ele, o lançador só apareceria após relogar.
+"""
+Integração com o menu de aplicativos (lançador .desktop + ícone).
 
 Tudo é feito no nível do usuário (sem ``sudo``) e de forma tolerante a falhas:
 qualquer erro é ignorado para nunca impedir o aplicativo de abrir.
@@ -21,8 +12,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-# Conteúdo canônico do lançador. Exec propositalmente sem caminho absoluto
-# (``octano``) para ser estável entre execuções e resolver via PATH da sessão.
+
 _DESKTOP = """\
 [Desktop Entry]
 Type=Application
@@ -50,7 +40,15 @@ def _icon_source() -> Path:
 
 
 def _run(args: list[str]) -> None:
-    """Executa um utilitário de cache em silêncio, sem nunca falhar."""
+    """
+    Executa um utilitário de cache em silêncio, sem nunca falhar.
+
+    Args:
+        args: Lista de argumentos
+
+    Returns:
+        None
+    """
     try:
         subprocess.run(
             args, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
@@ -60,24 +58,29 @@ def _run(args: list[str]) -> None:
         pass
 
 
+
 def _refresh_caches(apps: Path, icon_root: Path) -> None:
+    """
+    Atualiza os cache do Desktop
+
+    Args:
+        apps (Path): Caminho do path de apps
+        icon_root (Path): Caminho do diretório de ícones
+    """
     if shutil.which("update-desktop-database"):
         _run(["update-desktop-database", str(apps)])
     if shutil.which("gtk-update-icon-cache"):
         _run(["gtk-update-icon-cache", "-qtf", str(icon_root)])
-    # KDE Plasma: reconstrói o cache do menu (Kickoff). Sem isto o lançador
-    # só apareceria após o próximo login. Tenta a versão 6, depois a 5.
     for kb in ("kbuildsycoca6", "kbuildsycoca5"):
         if shutil.which(kb):
             _run([kb])
             break
 
 
-def ensure_integration(force: bool = False) -> bool:
-    """Garante o lançador e o ícone no nível do usuário; devolve se mudou algo.
 
-    Só atua em Linux. Defina ``OCTANO_NO_DESKTOP=1`` para desativar (útil em
-    ambientes efêmeros ou testes).
+def ensure_integration(force: bool = False) -> bool:
+    """
+
     """
     if sys.platform != "linux" or os.environ.get("OCTANO_NO_DESKTOP"):
         return False
@@ -114,16 +117,30 @@ def ensure_integration(force: bool = False) -> bool:
     return changed
 
 
+
 def setup_desktop_cli() -> int:
-    """Subcomando ``octano --setup-desktop``: força o registro e informa."""
+    """
+    Configura o lançador e ícone do Octano no menu do sistema.
+
+    Returns:
+        int: 0 se a configuração for bem-sucedida, 1 se não for.
+    """
     if sys.platform != "linux":
         print("Integração com menu disponível apenas no Linux.")
         return 0
+
     changed = ensure_integration(force=True)
     data = _data_home()
+
     print("Lançador:", data / "applications" / "octano.desktop")
     print("Ícone:   ", data / "icons" / "hicolor" / "scalable" / "apps" / "octano.svg")
-    print("Caches do menu atualizados (inclui KDE kbuildsycoca)."
-          if changed else "Nada a fazer: já estava registrado.")
+
+    if changed:
+        print("Caches do menu atualizados (inclui KDE kbuildsycoca).")
+    else:
+        print("Nada a fazer: já estava registrado.")
+
     print("Deve aparecer no menu em Desenvolvimento.")
+
     return 0
+
