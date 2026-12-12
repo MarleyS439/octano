@@ -31,8 +31,6 @@ Issues = "https://github.com/MarleyS439/octano/issues"
 Changelog = "https://github.com/MarleyS439/octano/releases"
 
 # Comando de terminal: abre a janela e também oferece subcomandos de shell
-# (octano recent / doctor / --version). Em console-script a saída de texto
-# aparece normalmente no terminal.
 [project.scripts]
 octano = "gitgh.app:main"
 
