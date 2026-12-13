@@ -1187,12 +1187,22 @@ class MainWindow(QMainWindow):
         return True
 
     def _about(self) -> None:
-        QMessageBox.about(
-            self, t("Sobre"),
-            t("<h3>Octano</h3>"
-              "<p>Aplicativo PySide6 para KDE Plasma: gerenciamento completo de "
-              "git e GitHub CLI, com diffs finos, histórico, ramos, terminal "
-              "interativo e registro de comandos.</p>"))
+        from .. import __version__
+
+        about_text = t(
+            "<h3>Octano</h3>"
+            "<p>Aplicativo PySide6 para KDE Plasma: gerenciamento completo de "
+            "git e GitHub CLI, com diffs finos, histórico, ramos, terminal "
+            "interativo e registro de comandos.</p>")
+        about_text += (
+            f"<hr><p><b>{t('Versão')}:</b> {__version__}<br>"
+            f"<b>{t('Desenvolvedor')}:</b> MarleyS439<br>"
+            f"<b>{t('Repositório')}:</b> "
+            f"<a href='https://github.com/MarleyS439/octano'>"
+            f"github.com/MarleyS439/octano</a><br>"
+            f"<b>{t('Licença')}:</b> MIT</p>"
+        )
+        QMessageBox.about(self, t("Sobre"), about_text)
 
     def _open_guide(self, topic: Optional[str] = None) -> None:
         if getattr(self, "_guide", None) is None:
