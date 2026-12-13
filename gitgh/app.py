@@ -1,6 +1,6 @@
 """Inicialização da aplicação Qt e interface de linha de comando (CLI).
 
-O comando ``octano`` serve tanto para abrir a janela quanto para rodar
+O comando `octano` serve tanto para abrir a janela quanto para rodar
 algumas tarefas rápidas direto pelo shell:
 
     octano                  abre o repositório do diretório atual (se houver)
@@ -13,7 +13,7 @@ algumas tarefas rápidas direto pelo shell:
     octano -f, --foreground mantém a janela presa ao terminal (depuração)
     octano --help           mostra esta ajuda
 
-Por padrão, ao ser chamado de um terminal, o ``octano`` se desacopla dele
+Por padrão, ao ser chamado de um terminal, o `octano` se desacopla dele
 (o shell volta na hora e a janela continua viva mesmo que o terminal feche).
 """
 from __future__ import annotations
@@ -47,7 +47,7 @@ volta imediatamente e a janela sobrevive ao fechamento do terminal.
 
 
 def _detect_initial_repo(paths: list[str]) -> str:
-    """Devolve o primeiro diretório de ``paths`` ou o diretório atual."""
+    """Devolve o primeiro diretório de `paths` ou o diretório atual."""
     for arg in paths:
         if os.path.isdir(arg):
             return os.path.abspath(arg)
@@ -55,7 +55,7 @@ def _detect_initial_repo(paths: list[str]) -> str:
 
 
 def _looks_like_repo(path: str) -> bool:
-    """Checa rapidamente, fora do pool, se ``path`` está dentro de um repositório."""
+    """Checa rapidamente, fora do pool, se `path` está dentro de um repositório."""
     probe = path
     for _ in range(40):
         if os.path.isdir(os.path.join(probe, ".git")):
@@ -68,7 +68,7 @@ def _looks_like_repo(path: str) -> bool:
 
 
 def _tilde(path: str) -> str:
-    """Troca o prefixo da pasta pessoal por ``~``, para exibição."""
+    """Troca o prefixo da pasta pessoal por `~`, para exibição."""
     home = os.path.expanduser("~")
     if path == home:
         return "~"
@@ -131,6 +131,20 @@ def _cmd_doctor() -> int:
             pass
     else:
         print("  Instale o GitHub CLI em https://cli.github.com para os recursos do GitHub.")
+
+    desktop = os.environ.get("XDG_CURRENT_DESKTOP", "")
+    print("  desktop:", desktop or "não informado")
+    print("  QT_QPA_PLATFORMTHEME:", os.environ.get("QT_QPA_PLATFORMTHEME") or "não definido")
+    print("  QT_STYLE_OVERRIDE:", os.environ.get("QT_STYLE_OVERRIDE") or "não definido")
+
+    try:
+        from PySide6.QtWidgets import QStyleFactory
+        styles = QStyleFactory.keys()
+        print("  estilos Qt:", ", ".join(styles) if styles else "nenhum")
+        print("  Breeze disponível:", "sim" if "breeze" in {s.lower() for s in styles} else "não")
+    except Exception as exc:
+        print("  diagnóstico Qt:", f"não disponível ({exc})")
+
     return 0 if ok else 1
 
 
@@ -181,6 +195,27 @@ def _detach_from_terminal() -> None:
         pass
 
 
+def _configure_kde_theme() -> None:
+    """Configura o tema KDE antes da criação da `QApplication`.
+
+    Returns:
+        Nenhum retorno; altera `QT_QPA_PLATFORMTHEME` e `QT_STYLE_OVERRIDE`
+        apenas em sessões KDE, preservando overrides já definidos pelo usuário.
+    """
+    desktop = (
+        os.environ.get("XDG_CURRENT_DESKTOP", "")
+        + " " + os.environ.get("KDE_FULL_SESSION", "")
+        + " " + os.environ.get("KDE_SESSION_VERSION", "")
+    ).upper()
+    is_kde = "KDE" in desktop or "PLASMA" in desktop
+    if not is_kde:
+        return
+
+    os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
+    if not os.environ.get("QT_STYLE_OVERRIDE"):
+        os.environ.setdefault("QT_STYLE_OVERRIDE", "breeze")
+
+
 def _run_gui(paths: list[str], foreground: bool = False) -> int:
     """Abre a janela principal — ou reativa a já aberta — e roda o laço do Qt."""
     # Resolve o repositório inicial ANTES de desacoplar (depende do cwd atual).
@@ -198,10 +233,9 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
     from .ui.main_window import MainWindow
     from .ui.theme import app_icon
 
-    # Integração com o tema do KDE (Breeze) apenas quando a sessão é KDE;
-    # em outros ambientes (GNOME, Windows, macOS) deixamos o Qt decidir.
-    if "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper():
-        os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
+    # Deve ocorrer antes de importar/criar a QApplication: Qt lê o integration
+    # plugin e o estilo durante a inicialização da aplicação.
+    _configure_kde_theme()
 
     app = QApplication(sys.argv)
     app.setApplicationName("octano")
