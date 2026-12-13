@@ -1429,6 +1429,11 @@ class MainWindow(QMainWindow):
                     QSystemTrayIcon.MessageIcon.Information, 6000)
             return
         self.notifier.set_enabled(False)
+        try:
+            from ..core.media import cleanup
+            cleanup()
+        except Exception:
+            pass
         if self.tray is not None:
             self.tray.hide()
         self.terminal.shutdown()
