@@ -4,8 +4,8 @@ O código-fonte está em português; quando o sistema está em inglês, traduzim
 * a árvore de widgets (menus, botões, rótulos, abas, cabeçalhos…) de uma vez;
 * e os textos dinâmicos, via :func:`t`.
 
-Para quem usa o sistema em português nada muda (``t`` devolve a própria string).
-Defina ``GITGH_LANG=en`` ou ``pt`` para forçar um idioma (útil em testes).
+Para quem usa o sistema em português nada muda (`t` devolve a própria string).
+Defina `GITGH_LANG=en` ou `pt` para forçar um idioma (útil em testes).
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ _LANG: str | None = None
 
 
 def lang() -> str:
-    """Devolve o idioma ativo (``pt`` ou ``en``), detectado uma única vez."""
+    """Devolve o idioma ativo (`pt` ou `en`), detectado uma única vez."""
     global _LANG
     if _LANG is None:
         forced = os.environ.get("GITGH_LANG", "").strip().lower()
@@ -30,7 +30,7 @@ def lang() -> str:
 
 
 def t(text: str) -> str:
-    """Traduz ``text`` (fonte em pt) para o idioma atual."""
+    """Traduz `text` (fonte em pt) para o idioma atual."""
     if lang() == "pt" or not text:
         return text
     return _EN.get(text, text)
@@ -447,7 +447,7 @@ _EN: dict[str, str] = {
 
 
 def translate_tree(root) -> None:
-    """Traduz, uma vez, os textos estáticos de ``root`` e seus filhos."""
+    """Traduz, uma vez, os textos estáticos de `root` e seus filhos."""
     if lang() == "pt":
         return
     from PySide6.QtGui import QAction

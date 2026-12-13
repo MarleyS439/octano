@@ -84,7 +84,7 @@ class SingleInstance(QObject):
 
 
 def notify_running_instance(path: str = "") -> bool:
-    """Pede à instância aberta que apareça e abra ``path``, se informado."""
+    """Pede à instância aberta que apareça e abra `path`, se informado."""
     sock = QLocalSocket()
     sock.connectToServer(_server_name())
     if not sock.waitForConnected(500):
@@ -100,7 +100,7 @@ def acquire(app: QObject, path: str = "") -> Optional[SingleInstance]:
     """Registra esta execução como a instância única do aplicativo.
 
     Devolve o servidor quando esta é a primeira instância. Quando já existe
-    uma aberta, pede que ela apareça e devolve ``None`` — o chamador deve
+    uma aberta, pede que ela apareça e devolve `None` — o chamador deve
     encerrar sem criar janela nem ícone de bandeja.
     """
     if notify_running_instance(path):

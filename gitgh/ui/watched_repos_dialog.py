@@ -2,7 +2,7 @@
 
 Lista os repositórios conhecidos (ProjectStore) com uma caixa de seleção cada.
 Marcar liga o acompanhamento de atualizações; ao clicar 'Atualizar' na bandeja,
-o Octano faz ``git fetch`` nos marcados e resume o que há de novo para trazer.
+o Octano faz `git fetch` nos marcados e resume o que há de novo para trazer.
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ _ROLE_PATH = Qt.ItemDataRole.UserRole
 
 
 def _tilde(path: str) -> str:
-    """Troca o prefixo da pasta pessoal por ``~``."""
+    """Troca o prefixo da pasta pessoal por `~`."""
     home = os.path.expanduser("~")
     return "~" + path[len(home):] if path.startswith(home) else path
 

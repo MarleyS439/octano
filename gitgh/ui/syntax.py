@@ -104,7 +104,7 @@ def lang_for_path(path: Optional[str]) -> Optional[str]:
 # -------------------------------------------------------------- compilação
 @dataclass
 class CompiledRules:
-    """Regras de ``LangRules`` já compiladas em expressões regulares."""
+    """Regras de `LangRules` já compiladas em expressões regulares."""
 
     comment_res: list[re.Pattern]
     string_res: list[re.Pattern]
@@ -187,7 +187,7 @@ def make_formats() -> dict[str, QTextCharFormat]:
 
 
 def spans(lang: str, text: str) -> list[tuple[int, int, str]]:
-    """Devolve [(início, comprimento, tipo)] para ``text`` na linguagem ``lang``.
+    """Devolve [(início, comprimento, tipo)] para `text` na linguagem `lang`.
 
     Comentários e strings têm prioridade (mascaram o resto da linha/trecho).
     """

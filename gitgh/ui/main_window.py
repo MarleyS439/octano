@@ -40,7 +40,7 @@ _BASE_BRANCHES = {"main", "master", "develop", "trunk", "stable"}
 
 
 def _tilde_path(path: str) -> str:
-    """Abrevia o diretório home como ``~`` (omite o nome do usuário)."""
+    """Abrevia o diretório home como `~` (omite o nome do usuário)."""
     home = os.path.expanduser("~")
     if path == home:
         return "~"

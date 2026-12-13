@@ -7,7 +7,7 @@ from typing import Optional
 
 @dataclass
 class FileStatus:
-    """Estado de um arquivo segundo ``git status --porcelain=v2``."""
+    """Estado de um arquivo segundo `git status --porcelain=v2`."""
 
     path: str
     x: str = "."          # estado no índice (staged)
@@ -47,7 +47,7 @@ class FileStatus:
         return pair in ("DD", "AU", "UD", "UA", "DU", "AA", "UU")
 
     def label(self, staged: bool) -> str:
-        """Rótulo em português para o estado (``staged`` escolhe o lado)."""
+        """Rótulo em português para o estado (`staged` escolhe o lado)."""
         code = self.x if staged else self.y
         mapping = {
             "M": "modificado",
@@ -89,7 +89,7 @@ class BranchInfo:
 
     @property
     def tracking(self) -> str:
-        """Indicadores ``↑n``/``↓n`` em relação ao upstream, ou string vazia."""
+        """Indicadores `↑n`/`↓n` em relação ao upstream, ou string vazia."""
         if not self.upstream:
             return ""
         bits = []
@@ -141,7 +141,7 @@ class RepoStatus:
 
 @dataclass
 class Commit:
-    """Um commit do histórico, como devolvido por ``git log``."""
+    """Um commit do histórico, como devolvido por `git log`."""
 
     sha: str
     short: str
@@ -173,7 +173,7 @@ class Remote:
 
 @dataclass
 class Stash:
-    """Uma entrada de ``git stash``."""
+    """Uma entrada de `git stash`."""
 
     index: int
     name: str

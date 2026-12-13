@@ -1,8 +1,8 @@
-"""Camada de abstração sobre o GitHub CLI (``gh``).
+"""Camada de abstração sobre o GitHub CLI (`gh`).
 
-Falhas são toleradas com elegância: quando o ``gh`` não está instalado ou não
+Falhas são toleradas com elegância: quando o `gh` não está instalado ou não
 há autenticação, os métodos devolvem listas vazias / dicionários com a chave
-``error`` em vez de lançar, para que a interface permaneça utilizável.
+`error` em vez de lançar, para que a interface permaneça utilizável.
 """
 from __future__ import annotations
 
@@ -19,6 +19,12 @@ class Gh:
     """
 
     def __init__(self, runner: CommandRunner, cwd: str = "") -> None:
+        """Inicializa os atalhos do GitHub CLI.
+
+        Args:
+            `runner`: Executor compartilhado usado para registrar os comandos.
+            `cwd`: Diretório usado pelas operações que dependem de um repositório.
+        """
         self.runner = runner
         self.cwd = cwd
 
@@ -49,9 +55,16 @@ class Gh:
         return self.runner.run(["gh", *args], cwd=self.cwd, timeout=timeout, check=check)
 
     def _json(self, args: Sequence[str]) -> Any:
-        """
-        Executa `gh` e interpreta o `stdout` como JSON.
+        """Executa `gh` com os argumentos e interpreta `stdout` como JSON.
 
+        Args:
+            `args`: Argumentos passados ao GitHub CLI após `gh`.
+
+        Returns:
+            Valor JSON decodificado, como `dict`, `list` ou escalar.
+
+        Raises:
+            `RuntimeError`: Quando o comando falha ou o resultado não é JSON válido.
         """
         res = self._run(args)
         if not res.ok:
@@ -63,21 +76,21 @@ class Gh:
 
     # State
     def version(self) -> str:
-        """Devolve a versão do ``gh`` ou ``indisponível``."""
+        """Devolve a versão do `gh` ou `indisponível`."""
         res = self._run(["--version"])
         return res.stdout.splitlines()[0] if res.ok and res.stdout else "indisponível"
 
     def auth_status(self) -> str:
-        """Devolve o texto de ``gh auth status`` para exibição."""
+        """Devolve o texto de `gh auth status` para exibição."""
         res = self._run(["auth", "status"])
         return res.output or "Sem informação de autenticação."
 
     def is_authenticated(self) -> bool:
-        """Indica se o ``gh`` está autenticado."""
+        """Indica se o `gh` está autenticado."""
         return self._run(["auth", "status"]).ok
 
     def repo_view(self) -> dict:
-        """Dados do repositório do diretório atual, ou ``error`` em caso de falha."""
+        """Dados do repositório do diretório atual, ou `error` em caso de falha."""
         try:
             return self._json(["repo", "view", "--json",
                                "name,owner,description,url,defaultBranchRef,"
@@ -95,7 +108,7 @@ class Gh:
             return []
 
     def repo_clone(self, name_with_owner: str, dest: str) -> CommandResult:
-        """Clona um repo do GitHub para ``dest`` (usa a autenticação do gh)."""
+        """Clona um repo do GitHub para `dest` (usa a autenticação do gh)."""
         return self.runner.run(["gh", "repo", "clone", name_with_owner, dest],
                                cwd=None, timeout=600, check=True)
 
@@ -104,7 +117,15 @@ class Gh:
                  "url,updatedAt,mergeable,reviewDecision,labels")
 
     def pr_list(self, state: str = "open", limit: int = 50) -> list[dict]:
-        """Lista pull requests no estado indicado (vazio em caso de falha)."""
+        """Lista pull requests no estado informado.
+
+        Args:
+            `state`: Estado aceito pelo `gh pr list`, como `open`, `closed` ou `all`.
+            `limit`: Número máximo de pull requests consultados.
+
+        Returns:
+            Lista de dicionários com dados dos pull requests; vazia em caso de falha.
+        """
         try:
             return self._json(["pr", "list", "--state", state, "--limit", str(limit),
                                "--json", self.PR_FIELDS]) or []
@@ -112,7 +133,7 @@ class Gh:
             return []
 
     def pr_view(self, number: int) -> dict:
-        """Detalhes do pull request, ou ``{"error": ...}`` em caso de falha."""
+        """Detalhes do pull request, ou `{"error": ...}` em caso de falha."""
         try:
             return self._json(["pr", "view", str(number), "--json",
                                self.PR_FIELDS + ",body,commits,additions,deletions,"
@@ -130,7 +151,19 @@ class Gh:
 
     def pr_create(self, title: str, body: str, base: str = "", head: str = "",
                   draft: bool = False, fill: bool = False) -> CommandResult:
-        """Cria um pull request com os campos indicados."""
+        """Cria um pull request no repositório atual.
+
+        Args:
+            `title`: Título do pull request.
+            `body`: Corpo ou descrição do pull request.
+            `base`: Branch de destino. Quando vazio, usa a padrão do GitHub.
+            `head`: Branch de origem.
+            `draft`: Cria o pull request como rascunho.
+            `fill`: Usa commits da branch para preencher título e descrição.
+
+        Returns:
+            `CommandResult` da execução de `gh pr create`.
+        """
         args = ["pr", "create", "--title", title, "--body", body]
         if base:
             args += ["--base", base]
@@ -144,7 +177,16 @@ class Gh:
 
     def pr_merge(self, number: int, method: str = "merge",
                  delete_branch: bool = False) -> CommandResult:
-        """Faz merge do pull request com o ``method`` indicado."""
+        """Mescla um pull request pelo método informado.
+
+        Args:
+            `number`: Número do pull request.
+            `method`: Método de merge: `merge`, `squash` ou `rebase`.
+            `delete_branch`: Exclui a branch de origem no GitHub após o merge.
+
+        Returns:
+            `CommandResult` da execução de `gh pr merge`.
+        """
         args = ["pr", "merge", str(number), f"--{method}"]
         if delete_branch:
             args.append("--delete-branch")
@@ -167,7 +209,15 @@ class Gh:
     ISSUE_FIELDS = "number,title,author,state,url,updatedAt,labels,assignees,comments"
 
     def issue_list(self, state: str = "open", limit: int = 50) -> list[dict]:
-        """Lista issues no estado indicado (vazio em caso de falha)."""
+        """Lista issues no estado informado.
+
+        Args:
+            `state`: Estado aceito pelo `gh issue list`, como `open`, `closed` ou `all`.
+            `limit`: Número máximo de issues consultadas.
+
+        Returns:
+            Lista de dicionários com dados das issues; vazia em caso de falha.
+        """
         try:
             return self._json(["issue", "list", "--state", state, "--limit", str(limit),
                                "--json", self.ISSUE_FIELDS]) or []
@@ -175,7 +225,7 @@ class Gh:
             return []
 
     def issue_view(self, number: int) -> dict:
-        """Detalhes da issue, ou ``{"error": ...}`` em caso de falha."""
+        """Detalhes da issue, ou `{"error": ...}` em caso de falha."""
         try:
             return self._json(["issue", "view", str(number), "--json",
                                self.ISSUE_FIELDS + ",body,createdAt"])
@@ -183,7 +233,16 @@ class Gh:
             return {"error": str(exc)}
 
     def issue_create(self, title: str, body: str, labels: str = "") -> CommandResult:
-        """Cria uma issue com rótulos separados por vírgula."""
+        """Cria uma issue no repositório atual.
+
+        Args:
+            `title`: Título da issue.
+            `body`: Corpo ou descrição da issue.
+            `labels`: Lista de rótulos separada por vírgulas.
+
+        Returns:
+            `CommandResult` da execução de `gh issue create`.
+        """
         args = ["issue", "create", "--title", title, "--body", body]
         if labels:
             args += ["--label", labels]
@@ -243,17 +302,17 @@ class Gh:
                                cwd=self.cwd or None, check=True, timeout=60)
 
     def auth_logout(self, host: str = "github.com") -> CommandResult:
-        """Encerra a autenticação do ``gh`` no host."""
+        """Encerra a autenticação do `gh` no host."""
         return self._run(["auth", "logout", "--hostname", host], check=True)
 
     def auth_token(self, host: str = "github.com") -> str:
-        """Devolve o token do ``gh`` para o host (vazio se falhar)."""
+        """Devolve o token do `gh` para o host (vazio se falhar)."""
         # sensitive=True: o stdout é o PAT; não pode chegar ao log de sessão.
         res = self.runner.run(["gh", "auth", "token", "--hostname", host],
                               cwd=self.cwd, sensitive=True)
         return res.stdout.strip() if res.ok else ""
 
     def browse(self, target: str = "") -> CommandResult:
-        """Resolve a URL de ``target`` no GitHub sem abrir o navegador."""
+        """Resolve a URL de `target` no GitHub sem abrir o navegador."""
         args = ["browse", "--no-browser"] if not target else ["browse", target, "--no-browser"]
         return self._run(args)

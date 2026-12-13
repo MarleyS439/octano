@@ -1,6 +1,6 @@
 """Integração com o menu de aplicativos (lançador .desktop + ícone).
 
-Tudo é feito no nível do usuário (sem ``sudo``) e de forma tolerante a falhas:
+Tudo é feito no nível do usuário (sem `sudo`) e de forma tolerante a falhas:
 qualquer erro é ignorado para nunca impedir o aplicativo de abrir.
 """
 from __future__ import annotations
@@ -30,7 +30,7 @@ StartupWMClass=octano
 
 
 def _data_home() -> Path:
-    """Devolve o diretório de dados do usuário (``XDG_DATA_HOME``)."""
+    """Devolve o diretório de dados do usuário (`XDG_DATA_HOME`)."""
     return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
 
 
@@ -69,7 +69,7 @@ def _refresh_caches(apps: Path, icon_root: Path) -> None:
 def ensure_integration(force: bool = False) -> bool:
     """Garante o lançador e o ícone do Octano no menu do usuário.
 
-    Só grava quando o conteúdo instalado difere do esperado. Devolve ``True``
+    Só grava quando o conteúdo instalado difere do esperado. Devolve `True`
     se algo foi criado ou atualizado.
     """
     if sys.platform != "linux" or os.environ.get("OCTANO_NO_DESKTOP"):
@@ -110,7 +110,7 @@ def ensure_integration(force: bool = False) -> bool:
 def setup_desktop_cli() -> int:
     """Configura o lançador e o ícone do Octano no menu do sistema.
 
-    Devolve ``0`` em caso de sucesso (inclusive fora do Linux, onde a
+    Devolve `0` em caso de sucesso (inclusive fora do Linux, onde a
     integração não se aplica).
     """
     if sys.platform != "linux":

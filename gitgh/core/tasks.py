@@ -20,7 +20,7 @@ class _TaskSignals(QObject):
 
 
 class Task(QRunnable):
-    """Roda ``fn(*args, **kwargs)`` no pool e emite o resultado."""
+    """Roda `fn(*args, **kwargs)` no pool e emite o resultado."""
 
     def __init__(self, fn: Callable[..., Any], *args: Any, **kwargs: Any) -> None:
         super().__init__()
@@ -55,7 +55,7 @@ class Task(QRunnable):
 
 
 # Mantém referências fortes às tarefas em execução. Sem isto, o Python pode
-# coletar a ``Task`` (e seu ``_TaskSignals``) assim que ``submit`` retorna —
+# coletar a `Task` (e seu `_TaskSignals`) assim que `submit` retorna —
 # antes de o sinal enfileirado ser entregue à thread principal —, o que leva a
 # acessos a objetos Qt já destruídos (segfault) ou à perda silenciosa do
 # callback.
@@ -70,9 +70,9 @@ def submit(
     *args: Any,
     **kwargs: Any,
 ) -> Task:
-    """Agenda ``fn`` no ``pool`` e conecta os callbacks.
+    """Agenda `fn` no `pool` e conecta os callbacks.
 
-    ``on_done`` e ``on_error`` executam na thread da GUI. A tarefa é mantida
+    `on_done` e `on_error` executam na thread da GUI. A tarefa é mantida
     viva até a entrega do sinal de conclusão/falha.
     """
     task = Task(fn, *args, **kwargs)

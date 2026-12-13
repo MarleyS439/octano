@@ -193,7 +193,7 @@ class DiffView(QWidget):
 
     @staticmethod
     def _strip_preamble(raw: str) -> str:
-        """Remove o cabeçalho do ``git show`` (commit/autor/mensagem) e mantém só o diff."""
+        """Remove o cabeçalho do `git show` (commit/autor/mensagem) e mantém só o diff."""
         lines = raw.split("\n")
         for i, ln in enumerate(lines):
             if ln.startswith("diff --git") or ln.startswith("diff --cc") or ln.startswith("--- "):

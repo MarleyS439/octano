@@ -59,7 +59,7 @@ def _labels(items) -> str:
 
 def _ordered_unique(names, first: str = "") -> list[str]:
     """
-    Lista única preservando a ordem, com ``first`` à frente se informado.
+    Lista única preservando a ordem, com `first` à frente se informado.
     """
     seen: set[str] = set()
     out: list[str] = []
@@ -778,7 +778,7 @@ class GhPanel(QWidget):
         self._create_pr(head=head)
 
     def open_pr_for(self, branch: str) -> Optional[dict]:
-        """PR aberto cuja head é ``branch`` (dos PRs carregados), ou None."""
+        """PR aberto cuja head é `branch` (dos PRs carregados), ou None."""
         if not branch:
             return None
         return self._open_pr_heads.get(branch)

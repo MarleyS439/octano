@@ -17,7 +17,7 @@ from .theme import status_color
 
 
 def _tilde(path: str) -> str:
-    """Abrevia o diretório home como ``~`` (omite o nome do usuário)."""
+    """Abrevia o diretório home como `~` (omite o nome do usuário)."""
     home = os.path.expanduser("~")
     if path == home:
         return "~"

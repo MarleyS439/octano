@@ -37,8 +37,8 @@ def setup_resizable_columns(table: QTableWidget, stretch_col: int,
     """Deixa TODAS as colunas da tabela redimensionáveis pelo usuário (arraste).
 
     Todas ficam em modo Interactive — nenhuma em Stretch —, para que qualquer
-    coluna possa ser arrastada, inclusive a de conteúdo. A coluna ``stretch_col``
-    recebe uma largura inicial mais generosa quando ``widths`` traz 0 para ela,
+    coluna possa ser arrastada, inclusive a de conteúdo. A coluna `stretch_col`
+    recebe uma largura inicial mais generosa quando `widths` traz 0 para ela,
     preenchendo melhor o painel. As colunas também podem ser reordenadas.
     """
     hh = table.horizontalHeader()
@@ -58,7 +58,7 @@ def open_url(url: str) -> bool:
     """Abre uma URL no navegador padrão, com alternativas se o Qt falhar.
 
     Em alguns ambientes (sessões Wayland/KDE, processo desacoplado do terminal)
-    ``QDesktopServices.openUrl`` pode não conseguir abrir; neste caso recorremos
+    `QDesktopServices.openUrl` pode não conseguir abrir; neste caso recorremos
     a abridores externos (xdg-open, gio, kde-open) desacoplados.
     """
     url = (url or "").strip()
@@ -156,7 +156,7 @@ def diff_colors() -> DiffColors:
 
 
 def status_color(kind: str) -> QColor:
-    """Devolve a cor de um estado (``ok``, ``error``, ``warn``, ``muted``, ``accent``)."""
+    """Devolve a cor de um estado (`ok`, `error`, `warn`, `muted`, `accent`)."""
     dark = is_dark()
     table = {
         "ok": QColor(110, 200, 120) if dark else QColor(30, 140, 50),
@@ -169,7 +169,7 @@ def status_color(kind: str) -> QColor:
 
 
 def icon(*names: str) -> QIcon:
-    """Primeiro ícone de tema (Breeze) disponível entre ``names``.
+    """Primeiro ícone de tema (Breeze) disponível entre `names`.
 
     Devolve um QIcon vazio se nenhum existir — inofensivo (sem ícone).
     """

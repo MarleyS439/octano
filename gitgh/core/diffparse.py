@@ -72,7 +72,7 @@ class DiffFile:
         return sum(1 for h in self.hunks for l in h.lines if l.kind == "del")
 
     def patch_for_hunk(self, hunk: Hunk) -> str:
-        """Reconstrói um patch mínimo aplicável contendo apenas ``hunk``."""
+        """Reconstrói um patch mínimo aplicável contendo apenas `hunk`."""
         head = [f"diff --git a/{self.old_path or self.new_path} b/{self.new_path or self.old_path}"]
         head.append(f"--- {'a/' + self.old_path if self.old_path else '/dev/null'}")
         head.append(f"+++ {'b/' + self.new_path if self.new_path else '/dev/null'}")
@@ -80,7 +80,7 @@ class DiffFile:
 
 
 def parse_diff(text: str) -> list[DiffFile]:
-    """Transforma a saída de ``git diff`` em uma lista de :class:`DiffFile`."""
+    """Transforma a saída de `git diff` em uma lista de :class:`DiffFile`."""
     files: list[DiffFile] = []
     if not text:
         return files

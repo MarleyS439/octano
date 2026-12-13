@@ -1,12 +1,12 @@
-"""Notifica pushes e execuções de workflow consultando o ``gh`` periodicamente.
+"""Notifica pushes e execuções de workflow consultando o `gh` periodicamente.
 
 Um app local não recebe webhooks do GitHub (não há servidor público), então a
-estratégia é consultar o ``gh`` periodicamente e comparar com o estado anterior:
+estratégia é consultar o `gh` periodicamente e comparar com o estado anterior:
 
-* **pushes**: ``gh repo list`` traz ``pushedAt`` de cada repo numa única chamada;
+* **pushes**: `gh repo list` traz `pushedAt` de cada repo numa única chamada;
   quando esse carimbo avança, houve um push (de qualquer pessoa).
-* **workflows**: ``gh run list`` no repositório aberto; novas execuções e as que
-  passam a ``completed`` geram aviso.
+* **workflows**: `gh run list` no repositório aberto; novas execuções e as que
+  passam a `completed` geram aviso.
 
 O primeiro ciclo após ativar apenas estabelece a linha de base (não dispara
 avisos sobre o que já existia).
@@ -26,7 +26,7 @@ _SEP = "\x1f"
 
 
 def _head_commit(path: str) -> Optional[tuple[str, int, str]]:
-    """Devolve ``(hash, data do commit, assunto)`` do HEAD; ``None`` se não for repo."""
+    """Devolve `(hash, data do commit, assunto)` do HEAD; `None` se não for repo."""
     try:
         r = subprocess.run(
             ["git", "-C", path, "log", "-1", f"--format=%H{_SEP}%ct{_SEP}%s"],
@@ -43,7 +43,7 @@ def _head_commit(path: str) -> Optional[tuple[str, int, str]]:
 
 
 def _git(path: str, args: list[str], timeout: int = 10) -> Optional[str]:
-    """Executa ``git -C path`` e devolve o stdout, ou ``None`` em falha."""
+    """Executa `git -C path` e devolve o stdout, ou `None` em falha."""
     try:
         r = subprocess.run(["git", "-C", path] + args,
                            capture_output=True, text=True, timeout=timeout)
@@ -62,7 +62,7 @@ def _fetch(path: str) -> None:
 
 
 def _remote_status(path: str) -> Optional[tuple[str, int, int]]:
-    """Devolve ``(branch, behind, ahead)`` em relação ao upstream."""
+    """Devolve `(branch, behind, ahead)` em relação ao upstream."""
     branch = _git(path, ["rev-parse", "--abbrev-ref", "HEAD"])
     if branch is None:
         return None
@@ -153,9 +153,9 @@ class Notifier(QObject):
 
     # -------------------------------------------------- sync sob demanda (tray)
     def sync_now(self, quiet_when_empty: bool = False) -> None:
-        """Faz ``git fetch`` nos repositórios monitorados e resume o que trazer.
+        """Faz `git fetch` nos repositórios monitorados e resume o que trazer.
 
-        ``quiet_when_empty``: no modo periódico, não notifica quando não há
+        `quiet_when_empty`: no modo periódico, não notifica quando não há
         repositório monitorado nem quando está tudo atualizado.
         """
         if self._sync_busy:
@@ -216,7 +216,7 @@ class Notifier(QObject):
         self._run()
 
     def _run(self) -> None:
-        """Coleta dados do ``gh``/git no pool e agenda o processamento."""
+        """Coleta dados do `gh`/git no pool e agenda o processamento."""
         if self._busy:
             return
         self._busy = True
@@ -276,7 +276,7 @@ class Notifier(QObject):
         self._head_baseline = True
 
     def _process_pushes(self, repos: list) -> None:
-        """Compara o ``pushedAt`` de cada repo e avisa sobre pushes novos."""
+        """Compara o `pushedAt` de cada repo e avisa sobre pushes novos."""
         new: dict[str, str] = {}
         for r in repos or []:
             name = r.get("nameWithOwner") or r.get("name")

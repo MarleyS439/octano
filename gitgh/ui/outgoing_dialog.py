@@ -1,6 +1,6 @@
 """Diálogo "O que será enviado": commits ainda não enviados + diff por commit.
 
-Mostra exatamente o que um ``push`` enviaria (commits alcançáveis pela ref e
+Mostra exatamente o que um `push` enviaria (commits alcançáveis pela ref e
 ausentes de todos os remotos) e, ao selecionar um commit, exibe suas alterações.
 Opcionalmente oferece um botão para enviar na hora.
 """
@@ -25,7 +25,7 @@ _ROLE = Qt.ItemDataRole.UserRole
 
 
 class OutgoingDialog(QDialog):
-    """Mostra os commits que um ``push`` enviaria e o diff de cada um."""
+    """Mostra os commits que um `push` enviaria e o diff de cada um."""
 
     def __init__(self, state: AppState, ref: str = "HEAD", label: str = "",
                  push_cb: Optional[Callable[[], None]] = None,
@@ -121,7 +121,7 @@ class OutgoingDialog(QDialog):
             self.diff.clear()
 
     def _selected(self) -> Optional[Commit]:
-        """Devolve o commit selecionado, ou ``None`` se não houver."""
+        """Devolve o commit selecionado, ou `None` se não houver."""
         items = self.table.selectedItems()
         if not items:
             return None

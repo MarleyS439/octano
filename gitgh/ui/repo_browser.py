@@ -95,7 +95,7 @@ class RepoBrowserDialog(QDialog):
                        on_done=self._fill, busy_msg=t("Listando repositórios…"))
 
     def _fill(self, repos: list[dict]) -> None:
-        """Preenche a tabela com os repositórios devolvidos pelo ``gh``."""
+        """Preenche a tabela com os repositórios devolvidos pelo `gh`."""
         self._repos = repos or []
         if not self._repos:
             self.header.setText(t("Nenhum repositório encontrado (verifique a autenticação "
@@ -138,7 +138,7 @@ class RepoBrowserDialog(QDialog):
 
     # --------------------------------------------------------------- ações
     def _selected(self) -> Optional[dict]:
-        """Devolve o repositório selecionado, ou ``None`` se não houver."""
+        """Devolve o repositório selecionado, ou `None` se não houver."""
         items = self.table.selectedItems()
         if not items:
             return None

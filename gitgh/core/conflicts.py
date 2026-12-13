@@ -23,10 +23,10 @@ class ConflictSegment:
     theirs_label: str = ""
 
     def resolve(self, choice: str) -> str:
-        """Resolve o bloco segundo ``choice``.
+        """Resolve o bloco segundo `choice`.
 
-        Os valores aceitos são ``ours``, ``theirs``, ``both``, ``both_rev`` e
-        ``base``; qualquer outro devolve string vazia.
+        Os valores aceitos são `ours`, `theirs`, `both`, `both_rev` e
+        `base`; qualquer outro devolve string vazia.
         """
         if choice == "ours":
             return self.ours
@@ -42,7 +42,7 @@ class ConflictSegment:
 
     @staticmethod
     def _join(a: str, b: str) -> str:
-        """Concatena ``b`` depois de ``a``, garantindo uma quebra de linha."""
+        """Concatena `b` depois de `a`, garantindo uma quebra de linha."""
         if a and not a.endswith("\n"):
             a += "\n"
         return a + b
@@ -52,7 +52,7 @@ Segment = Union[TextSegment, ConflictSegment]
 
 
 def parse_conflicts(content: str) -> list[Segment]:
-    """Divide ``content`` em segmentos de texto normal e blocos de conflito."""
+    """Divide `content` em segmentos de texto normal e blocos de conflito."""
     lines = content.splitlines(keepends=True)
     segments: list[Segment] = []
     buf: list[str] = []
@@ -106,7 +106,7 @@ def parse_conflicts(content: str) -> list[Segment]:
 
 
 def count_conflicts(content: str) -> int:
-    """Conta os blocos de conflito presentes em ``content``."""
+    """Conta os blocos de conflito presentes em `content`."""
     return sum(1 for s in parse_conflicts(content) if isinstance(s, ConflictSegment))
 
 

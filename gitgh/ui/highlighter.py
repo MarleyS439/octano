@@ -2,7 +2,7 @@
 
 Cada linha recebe o fundo do diff (adição/remoção/contexto) e, por cima, o
 realce de sintaxe aplicado à parte de código (após o prefixo +/-/espaço). A
-linguagem é detectada por arquivo, rastreando as linhas ``+++ b/caminho`` via
+linguagem é detectada por arquivo, rastreando as linhas `+++ b/caminho` via
 estado de bloco, o que funciona também para diffs com vários arquivos.
 """
 from __future__ import annotations

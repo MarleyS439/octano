@@ -17,9 +17,9 @@ _URL_RE = re.compile(r"https?://[^\s'\"<>()\[\]{}]+")
 
 
 def set_tab_badge(tabs, index: int, label: str, count: int) -> None:
-    """Mostra um contador na aba: ``label (n)`` quando ``count`` > 0, senão só ``label``.
+    """Mostra um contador na aba: `label (n)` quando `count` > 0, senão só `label`.
 
-    ``label`` já deve vir traduzido (passe ``t("texto")``). Índice inválido é ignorado.
+    `label` já deve vir traduzido (passe `t("texto")`). Índice inválido é ignorado.
     """
     if index < 0:
         return

@@ -2,10 +2,10 @@
 
 Procura editores de duas formas:
 
-* **PATH** — comandos de linha (``code``, ``zed``, ``kate``, ``idea``…);
+* **PATH** — comandos de linha (`code`, `zed`, `kate`, `idea`…);
 * **Flatpak** — aplicativos instalados por Flatpak, pelos seus app IDs.
 
-A abertura usa ``QProcess.startDetached`` (não bloqueia o app e sobrevive a ele).
+A abertura usa `QProcess.startDetached` (não bloqueia o app e sobrevive a ele).
 """
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ _cache: list[Editor] | None = None
 
 
 def _parse_desktop(path: str) -> tuple[list[str], str, str]:
-    """Lê um ``.desktop`` e devolve ``(argv, Icon, Name)`` sem os códigos de campo."""
+    """Lê um `.desktop` e devolve `(argv, Icon, Name)` sem os códigos de campo."""
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         cp.read(path, encoding="utf-8")
@@ -125,7 +125,7 @@ def _parse_desktop(path: str) -> tuple[list[str], str, str]:
 
 
 def _scan_desktops() -> list[tuple[set[str], str]]:
-    """Indexa cada ``.desktop`` por chaves em minúsculas e valor de ``Icon``."""
+    """Indexa cada `.desktop` por chaves em minúsculas e valor de `Icon`."""
     index: list[tuple[set[str], str]] = []
     for d in _APP_DIRS:
         if not os.path.isdir(d):
@@ -153,7 +153,7 @@ def _scan_desktops() -> list[tuple[set[str], str]]:
 
 
 def _resolve_icon_hint(tokens: set[str], index: list[tuple[set[str], str]]) -> str:
-    """Procura no índice de ``.desktop`` o ícone correspondente a ``tokens``."""
+    """Procura no índice de `.desktop` o ícone correspondente a `tokens`."""
     tokens = {tk.lower() for tk in tokens if tk}
     # 1) correspondência exata de chave
     for keys, icon in index:
@@ -253,7 +253,7 @@ def detect_editors(refresh: bool = False) -> list[Editor]:
 
 
 def open_in_editor(editor: Editor, path: str) -> bool:
-    """Abre ``path`` no ``editor`` e devolve se o processo iniciou."""
+    """Abre `path` no `editor` e devolve se o processo iniciou."""
     if not editor.argv:
         return False
     program = editor.argv[0]

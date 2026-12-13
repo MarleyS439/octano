@@ -1,7 +1,7 @@
 """Execução robusta de comandos externos (git, gh, shell).
 
 Todos os comandos passam por aqui, de modo que cada execução é cronometrada,
-registrada e observável através do sinal ``command_logged``.
+registrada e observável através do sinal `command_logged`.
 """
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ class CommandResult:
 
     @property
     def output(self) -> str:
-        """Saída combinada de ``stdout`` e ``stderr``."""
+        """Saída combinada de `stdout` e `stderr`."""
         parts: list[str] = []
         if self.stdout:
             parts.append(self.stdout.rstrip("\n"))
@@ -78,10 +78,26 @@ class CommandRunner(QObject):
         check: bool = False,
         sensitive: bool = False,
     ) -> CommandResult:
-        """Executa ``args`` e devolve um :class:`CommandResult`.
+        """Executa `args` e devolve um `CommandResult`.
 
-        Nunca lança por código de saída != 0, a menos que ``check=True``.
-        Captura erros de ambiente (binário ausente, timeout) de forma defensiva.
+        Nunca lança por código de saída diferente de zero, exceto quando
+        `check=True`. Falhas de ambiente, como binário ausente ou timeout, são
+        representadas no próprio `CommandResult`.
+
+        Args:
+            `args`: Sequência contendo o executável e seus argumentos.
+            `cwd`: Diretório de trabalho. Usa o diretório atual quando vazio.
+            `input_text`: Texto enviado pela entrada padrão do processo.
+            `timeout`: Limite da execução em segundos.
+            `env`: Variáveis adicionais incorporadas ao ambiente do processo.
+            `check`: Quando `True`, lança `CommandError` se o comando falhar.
+            `sensitive`: Impede o registro da execução, evitando vazamento de segredos.
+
+        Returns:
+            `CommandResult` com `stdout`, `stderr`, código, duração e status.
+
+        Raises:
+            `CommandError`: Quando `check=True` e o comando não conclui com sucesso.
         """
         args = [str(a) for a in args]
         cwd = cwd or os.getcwd()

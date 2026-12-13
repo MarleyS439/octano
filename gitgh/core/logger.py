@@ -3,7 +3,7 @@
 - :class:`SessionLog` mantém todos os comandos executados em memória e os
   espelha em disco (um arquivo por sessão).
 - :class:`ProjectStore` guarda os repositórios conhecidos, com estatísticas de
-  uso, em ``~/.local/share/octano/projects.json``.
+  uso, em `~/.local/share/octano/projects.json`.
 """
 from __future__ import annotations
 
@@ -32,12 +32,12 @@ def _redact(text: str) -> str:
 
 
 def _data_home() -> str:
-    """Devolve o diretório de dados do usuário (``XDG_DATA_HOME``)."""
+    """Devolve o diretório de dados do usuário (`XDG_DATA_HOME`)."""
     return os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 
 
 def _config_home() -> str:
-    """Devolve o diretório de configuração do usuário (``XDG_CONFIG_HOME``)."""
+    """Devolve o diretório de configuração do usuário (`XDG_CONFIG_HOME`)."""
     return os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 
 
@@ -54,11 +54,11 @@ _LEGACY_SETTINGS = ("gitgh/gitgh-manager.conf",)
 
 
 def migrate_legacy() -> list[str]:
-    """Migra dados e configurações do nome antigo (``gitgh-manager``).
+    """Migra dados e configurações do nome antigo (`gitgh-manager`).
 
     Copia (mantendo o original como backup) apenas quando o destino ainda não
     tem conteúdo; é idempotente, então rodar de novo não faz nada. Deve ser
-    chamada no início, antes de abrir ``SessionLog``/``ProjectStore``/``QSettings``.
+    chamada no início, antes de abrir `SessionLog`/`ProjectStore`/`QSettings`.
     Retorna uma lista legível do que foi migrado.
     """
     done: list[str] = []
@@ -154,7 +154,7 @@ class SessionLog(QObject):
         self.entries.clear()
 
     def export(self, path: str) -> None:
-        """Exporta as entradas em memória para ``path``."""
+        """Exporta as entradas em memória para `path`."""
         with open(path, "w", encoding="utf-8") as fh:
             for r in self.entries:
                 ts = r.started_at.strftime("%Y-%m-%d %H:%M:%S")
@@ -187,7 +187,7 @@ class ProjectStore(QObject):
         self._load()
 
     def _load(self) -> None:
-        """Carrega ``projects.json``, ignorando conteúdo inválido."""
+        """Carrega `projects.json`, ignorando conteúdo inválido."""
         try:
             with open(self.path, "r", encoding="utf-8") as fh:
                 data = json.load(fh)
@@ -197,7 +197,7 @@ class ProjectStore(QObject):
             self.projects = []
 
     def _save(self) -> None:
-        """Grava ``projects.json`` de forma atômica e emite ``changed``."""
+        """Grava `projects.json` de forma atômica e emite `changed`."""
         try:
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
@@ -234,7 +234,7 @@ class ProjectStore(QObject):
         self._save()
 
     def recent(self, limit: int = 20) -> list[dict]:
-        """Devolve até ``limit`` repositórios recentes."""
+        """Devolve até `limit` repositórios recentes."""
         return self.projects[:limit]
 
     def set_watch(self, path: str, on: bool) -> None:

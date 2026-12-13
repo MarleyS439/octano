@@ -51,7 +51,18 @@ class AppState(QObject):
 
     # ------------------------------------------------------------- repositório
     def open_repo(self, path: str) -> bool:
-        """Abre ``path`` como repositório atual; ``False`` se não for um repo válido."""
+        """Abre `path` como o repositório atual.
+
+        Args:
+            `path`: Caminho local que pode apontar para a raiz ou subdiretório.
+
+        Returns:
+            `True` quando o repositório é válido e foi aberto; `False` caso contrário.
+
+        Emits:
+            `repo_invalid` quando `path` não existe ou não pertence a um repositório.
+            `repo_opened` com a raiz real após uma abertura bem-sucedida.
+        """
         path = os.path.abspath(os.path.expanduser(path))
         if not os.path.isdir(path):
             self.repo_invalid.emit(path)
@@ -77,7 +88,18 @@ class AppState(QObject):
         on_error: Optional[Callable[[str, Exception], None]] = None,
         busy_msg: str = "",
     ) -> None:
-        """Executa ``fn`` no pool com indicador de ocupado automático."""
+        """Executa `fn` no pool de trabalho com indicador de ocupado automático.
+
+        Args:
+            `fn`: Função executada em segundo plano.
+            `on_done`: Callback chamado com o valor retornado por `fn`.
+            `on_error`: Callback chamado com uma mensagem e a exceção original.
+            `busy_msg`: Texto exibido enquanto a tarefa estiver em andamento.
+
+        Emits:
+            `busy_changed` ao iniciar e concluir a tarefa.
+            `error` com uma mensagem quando `on_error` não é informado.
+        """
         self._push_busy(busy_msg)
 
         def done(result: Any) -> None:

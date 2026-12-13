@@ -1,4 +1,4 @@
-"""Camada de abstração sobre o binário ``git``.
+"""Camada de abstração sobre o binário `git`.
 
 Todos os métodos chamam o :class:`CommandRunner` de forma síncrona e, portanto,
 devem ser invocados dentro de uma worker thread (ver :mod:`gitgh.core.tasks`).
@@ -16,7 +16,7 @@ from .runner import CommandError, CommandResult, CommandRunner
 
 
 # Esquemas de clone permitidos: redes conhecidas ou forma scp ([user@]host:caminho).
-# Rejeita de propósito transportes perigosos como ``ext::``/``fd::`` (que executam
+# Rejeita de propósito transportes perigosos como `ext::`/`fd::` (que executam
 # comandos) e caminhos locais ambíguos.
 _CLONE_URL_RE = re.compile(
     r"^(?:https?|ssh|git|ftps?)://"        # esquemas de rede permitidos
@@ -37,9 +37,15 @@ _LOG_FORMAT = _US.join(["%H", "%h", "%P", "%an", "%ae", "%ad", "%cn", "%cd", "%D
 
 
 class Git:
-    """Executa comandos git de leitura e de mutação sobre ``cwd``."""
+    """Executa comandos git de leitura e de mutação sobre `cwd`."""
 
     def __init__(self, runner: CommandRunner, cwd: str = "") -> None:
+        """Inicializa o wrapper do Git.
+
+        Args:
+            `runner`: Executor compartilhado usado para registrar os comandos.
+            `cwd`: Diretório inicial. Usa o diretório atual quando vazio.
+        """
         self.runner = runner
         self.cwd = cwd or os.getcwd()
 
@@ -52,12 +58,12 @@ class Git:
 
     # --------------------------------------------------------------- queries
     def is_repo(self) -> bool:
-        """Indica se ``cwd`` está dentro de uma árvore de trabalho git."""
+        """Indica se `cwd` está dentro de uma árvore de trabalho git."""
         res = self._run(["rev-parse", "--is-inside-work-tree"])
         return res.ok and res.stdout.strip() == "true"
 
     def repo_root(self) -> Optional[str]:
-        """Devolve a raiz do repositório, ou ``None`` fora de um repo."""
+        """Devolve a raiz do repositório, ou `None` fora de um repo."""
         res = self._run(["rev-parse", "--show-toplevel"])
         return res.stdout.strip() if res.ok else None
 
@@ -79,7 +85,7 @@ class Git:
         return res.stdout.strip() if res.ok else ""
 
     def status(self) -> RepoStatus:
-        """Lê ``git status --porcelain=v2 -z`` e monta um :class:`RepoStatus`."""
+        """Lê `git status --porcelain=v2 -z` e monta um :class:`RepoStatus`."""
         # --untracked-files=all lista cada arquivo novo individualmente, em vez
         # de colapsar diretórios inteiros numa só linha (ex.: "gitgh/").
         res = self._run(["status", "--porcelain=v2", "--branch",
@@ -118,7 +124,7 @@ class Git:
 
     @staticmethod
     def _parse_branch_header(text: str, status: RepoStatus) -> None:
-        """Interpreta uma linha ``branch.*`` do ``--porcelain=v2``."""
+        """Interpreta uma linha `branch.*` do `--porcelain=v2`."""
         if text.startswith("branch.oid "):
             oid = text[len("branch.oid "):].strip()
             status.oid = oid
@@ -140,7 +146,7 @@ class Git:
 
     @staticmethod
     def _parse_ordinary(rec: str) -> FileStatus:
-        """Monta um :class:`FileStatus` a partir de um registro ``1``."""
+        """Monta um :class:`FileStatus` a partir de um registro `1`."""
         # 1 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <path>
         parts = rec.split(" ", 8)
         xy = parts[1]
@@ -148,7 +154,7 @@ class Git:
 
     @staticmethod
     def _parse_rename(rec: str) -> FileStatus:
-        """Monta um :class:`FileStatus` a partir de um registro ``2``."""
+        """Monta um :class:`FileStatus` a partir de um registro `2`."""
         # 2 <XY> <sub> <mH> <mI> <mW> <hH> <hI> <X><score> <path>
         parts = rec.split(" ", 9)
         xy = parts[1]
@@ -156,7 +162,7 @@ class Git:
 
     @staticmethod
     def _parse_unmerged(rec: str) -> FileStatus:
-        """Monta um :class:`FileStatus` a partir de um registro ``u``."""
+        """Monta um :class:`FileStatus` a partir de um registro `u`."""
         # u <XY> <sub> <m1> <m2> <m3> <mW> <h1> <h2> <h3> <path>
         parts = rec.split(" ", 10)
         xy = parts[1]
@@ -167,7 +173,7 @@ class Git:
         return self._branches_for("refs/heads"), self._branches_for("refs/remotes")
 
     def _branches_for(self, ref_space: str) -> list[BranchInfo]:
-        """Lista as refs de ``ref_space`` como :class:`BranchInfo`."""
+        """Lista as refs de `ref_space` como :class:`BranchInfo`."""
         import re
         fmt = "%(refname:short)\t%(objectname:short)\t%(upstream:short)\t%(upstream:track)\t%(HEAD)"
         res = self._run(["for-each-ref", "--sort=-committerdate", f"--format={fmt}", ref_space])
@@ -212,7 +218,7 @@ class Git:
 
     @staticmethod
     def _parse_commits(stdout: str) -> list[Commit]:
-        """Transforma a saída formatada de ``git log`` em :class:`Commit`."""
+        """Transforma a saída formatada de `git log` em :class:`Commit`."""
         commits: list[Commit] = []
         for chunk in stdout.split(_RS):
             chunk = chunk.strip("\n")
@@ -230,9 +236,9 @@ class Git:
         return commits
 
     def unpushed(self, ref: str = "HEAD", max_count: int = 500) -> list[Commit]:
-        """Lista commits alcançáveis por ``ref`` e ausentes de todos os remotos.
+        """Lista commits alcançáveis por `ref` e ausentes de todos os remotos.
 
-        É exatamente o que um ``push`` enviaria. Funciona mesmo sem upstream
+        É exatamente o que um `push` enviaria. Funciona mesmo sem upstream
         configurado (compara com todas as branches de rastreio remoto).
         """
         res = self._run(["log", f"--max-count={max_count}",
@@ -259,7 +265,7 @@ class Git:
              ignore_ws: bool = False, ignore_blank: bool = False,
              context: int = 3, word_diff: bool = False,
              rev: Optional[str] = None, extra: Optional[Sequence[str]] = None) -> str:
-        """Executa ``git diff`` com os filtros pedidos e devolve o texto."""
+        """Executa `git diff` com os filtros pedidos e devolve o texto."""
         args = ["diff", f"--unified={max(0, context)}", "--no-color", "--no-ext-diff"]
         if staged:
             args.append("--cached")
@@ -284,7 +290,7 @@ class Git:
 
     def show(self, rev: str, ignore_ws: bool = False, context: int = 3,
              stat_only: bool = False) -> str:
-        """Devolve ``git show`` para ``rev``, opcionalmente apenas o resumo."""
+        """Devolve `git show` para `rev`, opcionalmente apenas o resumo."""
         args = ["show", "--no-color", f"--unified={max(0, context)}",
                 "--date=format:%Y-%m-%d %H:%M"]
         if ignore_ws:
@@ -295,7 +301,7 @@ class Git:
         return self._run(args).stdout
 
     def file_at(self, rev: str, path: str) -> str:
-        """Conteúdo de ``path`` na revisão ``rev``."""
+        """Conteúdo de `path` na revisão `rev`."""
         return self._run(["show", f"{rev}:{path}"]).stdout
 
     def remotes(self) -> list[Remote]:
@@ -374,17 +380,17 @@ class Git:
             return ""
 
     def write_worktree_file(self, path: str, content: str) -> None:
-        """Grava ``content`` em um arquivo da árvore de trabalho."""
+        """Grava `content` em um arquivo da árvore de trabalho."""
         full = os.path.join(self.cwd, path)
         with open(full, "w", encoding="utf-8") as fh:
             fh.write(content)
 
     def checkout_ours(self, path: str) -> CommandResult:
-        """Restaura ``path`` com a versão ``--ours`` do conflito."""
+        """Restaura `path` com a versão `--ours` do conflito."""
         return self._run(["checkout", "--ours", "--", path], check=True)
 
     def checkout_theirs(self, path: str) -> CommandResult:
-        """Restaura ``path`` com a versão ``--theirs`` do conflito."""
+        """Restaura `path` com a versão `--theirs` do conflito."""
         return self._run(["checkout", "--theirs", "--", path], check=True)
 
     def merge_abort(self) -> CommandResult:
@@ -392,7 +398,7 @@ class Git:
         return self._run(["merge", "--abort"], check=True, timeout=120)
 
     def last_fetch_time(self) -> Optional[float]:
-        """Mtime do ``FETCH_HEAD``, ou ``None`` se nunca houve fetch."""
+        """Mtime do `FETCH_HEAD`, ou `None` se nunca houve fetch."""
         head = os.path.join(self.cwd, ".git", "FETCH_HEAD")
         try:
             return os.path.getmtime(head)
@@ -401,23 +407,23 @@ class Git:
 
     # -------------------------------------------------------------- mutations
     def stage(self, paths: Sequence[str]) -> CommandResult:
-        """Adiciona ``paths`` ao índice."""
+        """Adiciona `paths` ao índice."""
         return self._run(["add", "--", *paths], check=True)
 
     def stage_all(self) -> CommandResult:
-        """Adiciona todas as alterações ao índice (``git add -A``)."""
+        """Adiciona todas as alterações ao índice (`git add -A`)."""
         return self._run(["add", "-A"], check=True)
 
     def unstage(self, paths: Sequence[str]) -> CommandResult:
-        """Remove ``paths`` do índice, mantendo a árvore de trabalho."""
+        """Remove `paths` do índice, mantendo a árvore de trabalho."""
         return self._run(["restore", "--staged", "--", *paths], check=True)
 
     def unstage_all(self) -> CommandResult:
-        """Esvazia o índice em relação a ``HEAD``."""
+        """Esvazia o índice em relação a `HEAD`."""
         return self._run(["reset", "-q", "HEAD", "--"], check=True)
 
     def discard(self, paths: Sequence[str]) -> CommandResult:
-        """Descarta as alterações não preparadas de ``paths``."""
+        """Descarta as alterações não preparadas de `paths`."""
         return self._run(["restore", "--worktree", "--", *paths], check=True)
 
     def delete_untracked(self, paths: Sequence[str]) -> CommandResult:
@@ -425,7 +431,7 @@ class Git:
         return self._run(["clean", "-fd", "--", *paths], check=True)
 
     def apply_patch(self, patch: str, cached: bool = True, reverse: bool = False) -> CommandResult:
-        """Aplica um patch ao índice (``cached``) ou à árvore de trabalho."""
+        """Aplica um patch ao índice (`cached`) ou à árvore de trabalho."""
         args = ["apply", "--whitespace=nowarn"]
         if cached:
             args.append("--cached")
@@ -436,7 +442,7 @@ class Git:
 
     def commit(self, message: str, amend: bool = False, signoff: bool = False,
                allow_empty: bool = False, no_verify: bool = False) -> CommandResult:
-        """Cria um commit com ``message`` e as opções indicadas."""
+        """Cria um commit com `message` e as opções indicadas."""
         args = ["commit", "-m", message]
         if amend:
             args.append("--amend")
@@ -449,12 +455,12 @@ class Git:
         return self._run(args, check=True, timeout=300)
 
     def checkout(self, ref: str) -> CommandResult:
-        """Troca para ``ref``, rejeitando valores que começam com ``-``."""
+        """Troca para `ref`, rejeitando valores que começam com `-`."""
         _reject_dash(ref, "ref")
         return self._run(["checkout", ref], check=True, timeout=300)
 
     def checkout_paths(self, paths: Sequence[str], rev: str = "HEAD") -> CommandResult:
-        """Restaura ``paths`` a partir de ``rev``."""
+        """Restaura `paths` a partir de `rev`."""
         return self._run(["checkout", rev, "--", *paths], check=True)
 
     def create_branch(self, name: str, start: Optional[str] = None,
@@ -470,7 +476,7 @@ class Git:
         return self._run(args, check=True)
 
     def delete_branch(self, name: str, force: bool = False) -> CommandResult:
-        """Apaga uma branch local (``-D`` força a remoção)."""
+        """Apaga uma branch local (`-D` força a remoção)."""
         return self._run(["branch", "-D" if force else "-d", name], check=True)
 
     def rename_branch(self, old: str, new: str) -> CommandResult:
@@ -489,7 +495,7 @@ class Git:
                          check=True, timeout=300)
 
     def merge(self, ref: str, no_ff: bool = False, squash: bool = False) -> CommandResult:
-        """Faz merge de ``ref`` na branch atual."""
+        """Faz merge de `ref` na branch atual."""
         args = ["merge"]
         if no_ff:
             args.append("--no-ff")
@@ -499,20 +505,20 @@ class Git:
         return self._run(args, check=True, timeout=300)
 
     def rebase(self, onto: str, interactive: bool = False) -> CommandResult:
-        """Faz rebase da branch atual sobre ``onto``."""
+        """Faz rebase da branch atual sobre `onto`."""
         # Rebase interativo não é suportado via GUI; apenas não interativo.
         return self._run(["rebase", onto], check=True, timeout=300)
 
     def rebase_action(self, action: str) -> CommandResult:
-        """Continua ou aborta um rebase (``--continue``/``--abort``)."""
+        """Continua ou aborta um rebase (`--continue`/`--abort`)."""
         return self._run(["rebase", f"--{action}"], check=True, timeout=300)
 
     def cherry_pick(self, rev: str) -> CommandResult:
-        """Aplica o commit ``rev`` na branch atual."""
+        """Aplica o commit `rev` na branch atual."""
         return self._run(["cherry-pick", rev], check=True, timeout=300)
 
     def revert(self, rev: str, no_commit: bool = False) -> CommandResult:
-        """Cria um commit que desfaz ``rev``."""
+        """Cria um commit que desfaz `rev`."""
         args = ["revert", "--no-edit"]
         if no_commit:
             args.append("--no-commit")
@@ -520,11 +526,11 @@ class Git:
         return self._run(args, check=True, timeout=300)
 
     def reset(self, rev: str, mode: str = "mixed") -> CommandResult:
-        """Move ``HEAD`` para ``rev`` no modo indicado (soft/mixed/hard)."""
+        """Move `HEAD` para `rev` no modo indicado (soft/mixed/hard)."""
         return self._run(["reset", f"--{mode}", rev], check=True, timeout=300)
 
     def tag_create(self, name: str, rev: str = "HEAD", message: Optional[str] = None) -> CommandResult:
-        """Cria uma tag leve ou anotada em ``rev``."""
+        """Cria uma tag leve ou anotada em `rev`."""
         _reject_dash(name, "nome de tag")
         args = ["tag"]
         if message:
@@ -551,7 +557,7 @@ class Git:
         return self._run(args, check=True)
 
     def stash_apply(self, ref: str, pop: bool = False) -> CommandResult:
-        """Aplica um stash; ``pop`` também o remove da lista."""
+        """Aplica um stash; `pop` também o remove da lista."""
         return self._run(["stash", "pop" if pop else "apply", ref], check=True)
 
     def stash_drop(self, ref: str) -> CommandResult:
@@ -559,7 +565,7 @@ class Git:
         return self._run(["stash", "drop", ref], check=True)
 
     def fetch(self, remote: str = "", prune: bool = True) -> CommandResult:
-        """Busca refs do remoto (de todos, se ``remote`` for vazio)."""
+        """Busca refs do remoto (de todos, se `remote` for vazio)."""
         args = ["fetch"]
         if prune:
             args.append("--prune")
@@ -598,11 +604,11 @@ class Git:
         return self._run(args, check=True, timeout=600)
 
     def init(self, path: str) -> CommandResult:
-        """Inicializa um repositório em ``path``."""
+        """Inicializa um repositório em `path`."""
         return self.runner.run(["git", "init", path], cwd=os.path.dirname(path) or ".", check=True)
 
     def clone(self, url: str, dest: str) -> CommandResult:
-        """Clona ``url`` em ``dest``, aceitando apenas esquemas conhecidos."""
+        """Clona `url` em `dest`, aceitando apenas esquemas conhecidos."""
         url = (url or "").strip()
         if url.startswith("-") or not _CLONE_URL_RE.match(url):
             raise ValueError(
