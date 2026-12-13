@@ -1250,10 +1250,14 @@ class MainWindow(QMainWindow):
             self.tray.activated.connect(self._on_tray_activated)
             self.tray.show()
 
-    def _show_from_tray(self) -> None:
+    def present(self) -> None:
+        """Traz a janela para frente, restaurando-a da bandeja se necessário."""
         self.showNormal()
         self.raise_()
         self.activateWindow()
+
+    def _show_from_tray(self) -> None:
+        self.present()
 
     def _open_watched_repos(self) -> None:
         from .watched_repos_dialog import WatchedReposDialog

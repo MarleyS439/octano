@@ -182,20 +182,13 @@ def _detach_from_terminal() -> None:
 
 
 def _run_gui(paths: list[str], foreground: bool = False) -> int:
-    """Abre a janela principal e executa o laço de eventos do Qt."""
+    """Abre a janela principal — ou reativa a já aberta — e roda o laço do Qt."""
     # Resolve o repositório inicial ANTES de desacoplar (depende do cwd atual).
     initial = _detect_initial_repo(paths)
 
     # Desacopla do terminal antes de qualquer coisa do Qt.
     if _should_detach(foreground):
         _detach_from_terminal()
-
-    # Auto-registro no menu de aplicativos (idempotente; só age se algo mudou).
-    try:
-        from .desktop import ensure_integration
-        ensure_integration()
-    except Exception:
-        pass
 
     from PySide6.QtCore import QTimer
     from PySide6.QtWidgets import QApplication
@@ -217,6 +210,20 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
     app.setDesktopFileName("octano")
     app.setWindowIcon(app_icon())
 
+    # Uma única instância: se já houver uma janela aberta, apenas a traz para
+    # frente (e abre o repositório pedido), em vez de criar outra bandeja.
+    from .core.single_instance import acquire
+    instance = acquire(app, initial if _looks_like_repo(initial) else "")
+    if instance is None:
+        return 0
+
+    # Auto-registro no menu de aplicativos (idempotente; só age se algo mudou).
+    try:
+        from .desktop import ensure_integration
+        ensure_integration()
+    except Exception:
+        pass
+
     # Migra dados/configurações do nome antigo (gitgh-manager) antes de abrir
     # o estado, o log de sessão ou ler qualquer QSettings.
     from .core.logger import migrate_legacy
@@ -226,6 +233,13 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
     window = MainWindow(state)
     translate_tree(window)
     window.show()
+
+    def _activate(path: str) -> None:
+        window.present()
+        if path and _looks_like_repo(path):
+            state.open_repo(path)
+
+    instance.activation_requested.connect(_activate)
 
     # Abre o repositório inicial (resolvido no topo, antes do desacoplamento).
     QTimer.singleShot(

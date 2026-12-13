@@ -55,6 +55,7 @@ Todas as telas (claro e escuro) estão em [`docs/screenshots/`](docs/screenshots
    * Painel **Registro** com histórico completo de cada comando `git`/`gh` executado (stdout, stderr, código de saída e tempo), salvo em `~/.local/share/octano/logs/`.
 8. **Integração com o Plasma e bandeja do sistema**
    * Fechar a janela minimiza para a **bandeja do sistema** (opcional), com **sync multi-repo** sob demanda ou periódico em segundo plano e notificações de novos commits, PRs e workflows.
+   * **Instância única por sessão**: abrir o Octano de novo apenas traz a janela existente para frente (e abre o repositório pedido), sem criar outra janela nem outro ícone na bandeja.
    * Botão **Abrir no editor** na barra de ferramentas: detecta editores instalados (VS Code, Zed, Kate, IntelliJ, PyCharm, Sublime… via `PATH` ou Flatpak) e permite escolher qualquer aplicativo.
 
 ## Requisitos
