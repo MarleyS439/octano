@@ -60,6 +60,8 @@ _EN: dict[str, str] = {
     "Avisar sobre workflows (repositório atual)": "Notify about workflows (current repository)",
     "Verificar agora": "Check now", "A&juda": "&Help", "Guia do Git…": "Git guide…",
     "Sobre": "About", "(vazio)": "(empty)", "(empty)": "(empty)",
+    "Versão": "Version", "Desenvolvedor": "Developer",
+    "Repositório": "Repository", "Licença": "License",
     # toolbar
     "Abrir repositório (Ctrl+O)": "Open repository (Ctrl+O)",
     "Buscar do remoto — git fetch (Ctrl+Shift+F)": "Fetch from remote — git fetch (Ctrl+Shift+F)",
