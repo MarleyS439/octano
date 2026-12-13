@@ -7,7 +7,7 @@ import time
 from typing import Optional
 
 from PySide6.QtCore import Qt, QEvent, QFileSystemWatcher, QSettings, QTimer
-from PySide6.QtGui import QAction, QActionGroup, QKeySequence
+from PySide6.QtGui import QAction, QActionGroup, QCursor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout,
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMainWindow, QMenu, QMessageBox,
@@ -87,7 +87,7 @@ class MainWindow(QMainWindow):
         self.state = state
         self.setWindowTitle("Octano")
         self.setWindowIcon(app_icon())
-        self.resize(1360, 860)
+        self._fit_initial_size()
         self._build_panels()
         self._build_toolbar()
         self._build_notifications()
@@ -97,6 +97,28 @@ class MainWindow(QMainWindow):
         self._connect_state()
 
     # ------------------------------------------------------------- montagem
+    def _fit_initial_size(self) -> None:
+        """Abre a janela em ~70% da tela, centralizada e sem encostar nas bordas.
+
+        Usa a área disponível (sem barra de tarefas/painéis) e a tela sob o
+        cursor, em vez de um tamanho fixo: em telas de 1366×768, 1360×860
+        acabava ocupando a tela inteira mesmo sem estar maximizada.
+        """
+        screen = (QGuiApplication.screenAt(QCursor.pos())
+                  or QGuiApplication.primaryScreen())
+        if screen is None:
+            self.resize(1280, 760)
+            return
+        self.setScreen(screen)
+        avail = screen.availableGeometry()
+        width = min(1280, max(900, int(avail.width() * 0.75)))
+        height = min(800, max(560, int(avail.height() * 0.72)))
+        width = min(width, avail.width())
+        height = min(height, avail.height())
+        self.resize(width, height)
+        self.move(avail.x() + (avail.width() - width) // 2,
+                  avail.y() + (avail.height() - height) // 2)
+
     def _build_panels(self) -> None:
         self.tabs = QTabWidget()
         self.tabs.setDocumentMode(True)
