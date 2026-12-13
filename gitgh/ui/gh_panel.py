@@ -945,9 +945,16 @@ class GhPanel(QWidget):
         if not self.state.has_repo or not self.state.gh.installed():
             return
         gh = self.state.gh
+        git = self.state.git
 
         def work():
-            return {"repo": gh.repo_view(), "auth": gh.auth_status()}
+            return {
+                "repo": gh.repo_view(),
+                "auth": gh.auth_status(),
+                "contributors": gh.repo_contributors(limit=20),
+                "remote_commits": gh.repo_commit_count(),
+                "overview": git.overview(),
+            }
 
         self.state.run(work, on_done=self._fill_repo, busy_msg="Consultando GitHub…")
 
@@ -960,20 +967,104 @@ class GhPanel(QWidget):
                 f"<pre>{html.escape(repo['error'])}</pre>"
                 f"<h4>Autenticação</h4><pre>{auth}</pre>")
             return
+
         c = status_color("accent").name()
         owner = _login(repo.get("owner"))
+        name = repo.get("name", "")
         default = repo.get("defaultBranchRef") or {}
+        overview = data.get("overview") or {}
+        contributors = data.get("contributors") or []
+        remote_commits = data.get("remote_commits") or 0
+        local_commits = int(overview.get("total_commits") or 0)
+        displayed_commits = remote_commits or local_commits
+
+        languages = repo.get("languages") or []
+        language_names = []
+        for item in languages:
+            node = item.get("node") if isinstance(item, dict) else None
+            if isinstance(node, dict) and node.get("name"):
+                language_names.append(node["name"])
+        if not language_names:
+            primary = repo.get("primaryLanguage") or {}
+            if isinstance(primary, dict) and primary.get("name"):
+                language_names.append(primary["name"])
+
+        topics = repo.get("repositoryTopics") or []
+        topic_names = []
+        for item in topics:
+            if isinstance(item, dict) and isinstance(item.get("topic"), dict):
+                topic_names.append(item["topic"].get("name", ""))
+            elif isinstance(item, dict) and item.get("name"):
+                topic_names.append(item["name"])
+
+        license_info = repo.get("licenseInfo") or {}
+        license_name = license_info.get("name", "") if isinstance(license_info, dict) else ""
+        default_name = default.get("name", "") if isinstance(default, dict) else ""
+
+        def short_date(value: str) -> str:
+            return html.escape((value or "")[:10]) if value else "—"
+
+        local_authors = overview.get("authors") or []
+        author_rows = ""
+        for author in local_authors[:12]:
+            name_value = html.escape(author.get("name", ""))
+            email = html.escape(author.get("email", ""))
+            count = int(author.get("commits") or 0)
+            author_rows += (
+                f"<li><b>{name_value}</b>"
+                + (f" <span style='opacity:.7'>&lt;{email}&gt;</span>" if email else "")
+                + f" — {count} commit(s)</li>"
+            )
+
+        remote_rows = ""
+        for contributor in contributors[:12]:
+            login = html.escape(contributor.get("login", ""))
+            count = int(contributor.get("contributions") or 0)
+            profile = html.escape(contributor.get("html_url", ""))
+            avatar = html.escape(contributor.get("avatar_url", ""))
+            remote_rows += (
+                f"<li>"
+                + (f"<img src='{avatar}' width='20' height='20' style='vertical-align:middle;border-radius:50%;margin-right:6px'>"
+                   if avatar else "")
+                + (f"<a href='{profile}'>{login}</a>" if profile else login)
+                + f" — {count} contribuição(ões)</li>"
+            )
+
         self.repo_info.setHtml(
-            f"<h2 style='color:{c}'>{owner}/{html.escape(repo.get('name',''))}</h2>"
-            f"<p>{html.escape(repo.get('description','') or '')}</p>"
-            f"<ul>"
-            f"<li>Visibilidade: {repo.get('visibility','')}</li>"
-            f"<li>Branch padrão: {html.escape(default.get('name','') if isinstance(default, dict) else '')}</li>"
-            f"<li>★ {repo.get('stargazerCount',0)} · forks: {repo.get('forkCount',0)}</li>"
-            f"<li>Fork: {'sim' if repo.get('isFork') else 'não'} · "
-            f"privado: {'sim' if repo.get('isPrivate') else 'não'}</li>"
-            f"<li><a href='{html.escape(repo.get('url',''))}'>{html.escape(repo.get('url',''))}</a></li>"
-            f"</ul><h4>Autenticação</h4><pre>{auth}</pre>")
+            f"<h2 style='color:{c}'>{html.escape(owner)}/{html.escape(name)}</h2>"
+            f"<p>{html.escape(repo.get('description','') or 'Sem descrição.')}</p>"
+            f"<p><a href='{html.escape(repo.get('url',''))}'>{html.escape(repo.get('url',''))}</a></p>"
+
+            f"<h3>Visão geral</h3><table width='100%' cellspacing='8'>"
+            f"<tr>"
+            f"<td><b>Commits</b><br>{displayed_commits}</td>"
+            f"<td><b>Commits locais na HEAD</b><br>{int(overview.get('current_commits') or 0)}</td>"
+            f"<td><b>Stars</b><br>{repo.get('stargazerCount',0)}</td>"
+            f"<td><b>Forks</b><br>{repo.get('forkCount',0)}</td>"
+            f"</tr><tr>"
+            f"<td><b>Branches</b><br>{int(overview.get('branches') or 0)}</td>"
+            f"<td><b>Tags</b><br>{int(overview.get('tags') or 0)}</td>"
+            f"<td><b>Stashes</b><br>{int(overview.get('stashes') or 0)}</td>"
+            f"<td><b>Arquivos rastreados</b><br>{int(overview.get('tracked_files') or 0)}</td>"
+            f"</tr></table>"
+
+            f"<h3>Detalhes do repositório</h3><ul>"
+            f"<li>Visibilidade: {html.escape(str(repo.get('visibility','')))}</li>"
+            f"<li>Branch padrão: {html.escape(default_name)}</li>"
+            f"<li>Fork: {'sim' if repo.get('isFork') else 'não'} · Arquivado: {'sim' if repo.get('isArchived') else 'não'} · Privado: {'sim' if repo.get('isPrivate') else 'não'}</li>"
+            f"<li>Linguagens: {html.escape(', '.join(language_names) if language_names else '—')}</li>"
+            f"<li>Licença: {html.escape(license_name or '—')}</li>"
+            f"<li>Tópicos: {html.escape(', '.join(topic_names) if topic_names else '—')}</li>"
+            f"<li>Criado em: {short_date(repo.get('createdAt'))} · Atualizado em: {short_date(repo.get('updatedAt'))} · Último push: {short_date(repo.get('pushedAt'))}</li>"
+            f"</ul>"
+
+            f"<h3>Contribuidores no GitHub</h3>"
+            f"<ul>{remote_rows or '<li>Não disponível.</li>'}</ul>"
+
+            f"<h3>Autores no histórico local</h3>"
+            f"<ul>{author_rows or '<li>Não disponível.</li>'}</ul>"
+
+            f"<h4>Autenticação</h4><pre>{auth}</pre>")
 
     # ------------------------------------------------------- botões por seleção
     def _update_pr_buttons(self) -> None:

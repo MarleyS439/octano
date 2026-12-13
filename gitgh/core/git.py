@@ -314,6 +314,58 @@ class Git:
                 seen[parts[0]] = parts[1]
         return [Remote(name=n, url=u) for n, u in seen.items()]
 
+    def overview(self) -> dict:
+        """Coleta estatísticas locais gerais do repositório.
+
+        Returns:
+            Dicionário com contagens de commits, branches, tags, stashes,
+            arquivos rastreados e commits por autor.
+        """
+        total_res = self._run(["rev-list", "--all", "--count"])
+        local_res = self._run(["rev-list", "HEAD", "--count"])
+        files_res = self._run(["ls-files"])
+        shortlog_res = self._run(["shortlog", "-sne", "--all"])
+        branch_res = self._run(["for-each-ref", "--format=%(refname)", "refs/heads"])
+        tag_res = self._run(["tag"])
+
+        authors: list[dict] = []
+        for line in shortlog_res.stdout.splitlines():
+            parts = line.strip().split("\t", 1)
+            if len(parts) != 2:
+                continue
+            try:
+                count = int(parts[0].strip())
+            except ValueError:
+                continue
+            identity = parts[1].strip()
+            name = identity.rsplit("<", 1)[0].strip()
+            email = identity.rsplit("<", 1)[1].rstrip(">").strip() if "<" in identity else ""
+            authors.append({"name": name, "email": email, "commits": count})
+
+        def count_lines(result) -> int:
+            if not result.ok:
+                return 0
+            return sum(1 for line in result.stdout.splitlines() if line.strip())
+
+        try:
+            total_commits = int(total_res.stdout.strip())
+        except ValueError:
+            total_commits = 0
+        try:
+            current_commits = int(local_res.stdout.strip())
+        except ValueError:
+            current_commits = 0
+
+        return {
+            "total_commits": total_commits,
+            "current_commits": current_commits,
+            "branches": count_lines(branch_res),
+            "tags": count_lines(tag_res),
+            "stashes": len(self.stashes()),
+            "tracked_files": count_lines(files_res),
+            "authors": authors,
+        }
+
     def tags(self) -> list[str]:
         """Tags do repositório, da mais recente para a mais antiga."""
         res = self._run(["tag", "--sort=-creatordate"])

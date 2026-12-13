@@ -90,11 +90,13 @@ class Gh:
         return self._run(["auth", "status"]).ok
 
     def repo_view(self) -> dict:
-        """Dados do repositório do diretório atual, ou `error` em caso de falha."""
+        """Dados gerais do repositório atual ou `{"error": ...}` em caso de falha."""
         try:
             return self._json(["repo", "view", "--json",
-                               "name,owner,description,url,defaultBranchRef,"
-                               "isPrivate,isFork,stargazerCount,forkCount,visibility"])
+                               "name,nameWithOwner,owner,description,url,defaultBranchRef,"
+                               "isPrivate,isFork,isArchived,stargazerCount,forkCount,"
+                               "visibility,createdAt,updatedAt,pushedAt,"
+                               "primaryLanguage,languages,repositoryTopics,licenseInfo"])
         except RuntimeError as exc:
             return {"error": str(exc)}
 
@@ -111,6 +113,55 @@ class Gh:
         """Clona um repo do GitHub para `dest` (usa a autenticação do gh)."""
         return self.runner.run(["gh", "repo", "clone", name_with_owner, dest],
                                cwd=None, timeout=600, check=True)
+
+    def repo_contributors(self, limit: int = 20) -> list[dict]:
+        """Lista os contribuidores públicos do repositório atual.
+
+        Args:
+            `limit`: Número máximo de contribuidores consultados.
+
+        Returns:
+            Lista de dicionários com `login`, `contributions`, `avatar_url` e `html_url`.
+        """
+        try:
+            repo = self._json(["repo", "view", "--json", "nameWithOwner"])
+            name_with_owner = repo.get("nameWithOwner", "") if isinstance(repo, dict) else ""
+            if not name_with_owner:
+                return []
+            result = self._json(["api", f"repos/{name_with_owner}/contributors",
+                                 "--paginate", "--slurp"])
+            contributors: list[dict] = []
+            pages = result if isinstance(result, list) else []
+            for page in pages:
+                if isinstance(page, list):
+                    contributors.extend(item for item in page if isinstance(item, dict))
+            return contributors[:limit]
+        except RuntimeError:
+            return []
+
+    def repo_commit_count(self) -> int:
+        """Devolve o número remoto de commits da branch padrão ou `0` em caso de falha."""
+        try:
+            repo = self._json(["repo", "view", "--json",
+                               "nameWithOwner,defaultBranchRef"])
+            name_with_owner = repo.get("nameWithOwner", "")
+            default = repo.get("defaultBranchRef") or {}
+            branch = default.get("name", "") if isinstance(default, dict) else ""
+            if not name_with_owner or not branch:
+                return 0
+            owner, name = name_with_owner.split("/", 1)
+            query = (
+                "query($owner:String!, $repo:String!, $branch:String!) {"
+                " repository(owner:$owner, name:$repo) {"
+                " ref(qualifiedName:$branch) { target { ... on Commit { history { totalCount } } } }"
+                " } }"
+            )
+            result = self._json(["api", "graphql", "-f", f"query={query}",
+                                 "-F", f"owner={owner}", "-F", f"repo={name}",
+                                 "-F", f"branch=refs/heads/{branch}"])
+            return int(result["data"]["repository"]["ref"]["target"]["history"]["totalCount"])
+        except (RuntimeError, TypeError, ValueError, KeyError):
+            return 0
 
     # Pull Requests
     PR_FIELDS = ("number,title,author,headRefName,baseRefName,state,isDraft,"
