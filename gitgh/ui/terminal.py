@@ -449,29 +449,54 @@ class TerminalPanel(QWidget):
             self.shell_combo.setEnabled(False)
 
     def _discover_shells(self) -> list[str]:
-        """Lista shells instalados, começando pelo shell atual do usuário."""
+        """Lista shells instalados sem duplicar aliases ou caminhos simbólicos."""
         candidates: list[str] = []
+        seen_real_paths: set[str] = set()
+        administrative = {"rbash", "git-shell", "systemd-home-fallback-shell"}
+
+        def add_shell(shell: str) -> None:
+            shell = (shell or "").strip()
+            if not shell or not os.path.isfile(shell) or not os.access(shell, os.X_OK):
+                return
+            if os.path.basename(shell) in administrative:
+                return
+
+            real = os.path.realpath(shell)
+            if real in seen_real_paths:
+                return
+            seen_real_paths.add(real)
+
+            # O caminho real de `/bin/bash` já é `/usr/bin/bash`; registrar `real`
+            # faz com que aliases e links simbólicos representem uma só opção.
+            candidates.append(real)
 
         try:
             with open("/etc/shells", "r", encoding="utf-8") as file:
                 for line in file:
                     shell = line.strip()
-                    if shell and not shell.startswith("#") and os.path.isfile(shell):
-                        candidates.append(shell)
+                    if shell and not shell.startswith("#"):
+                        add_shell(shell)
         except OSError:
             pass
 
-        for name in ("bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh"):
-            shell = shutil.which(name)
-            if shell and shell not in candidates:
-                candidates.append(shell)
+        for name in ("bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh", "sh"):
+            add_shell(shutil.which(name) or "")
 
-        current = os.environ.get("SHELL")
-        if current and os.path.isfile(current) and current not in candidates:
-            candidates.insert(0, current)
-        elif current in candidates:
-            candidates.remove(current)
-            candidates.insert(0, current)
+        current = os.environ.get("SHELL") or ""
+        if current and os.path.isfile(current):
+            real_current = os.path.realpath(current)
+            if real_current not in seen_real_paths:
+                add_shell(current)
+            else:
+                candidates.remove(real_current) if real_current in candidates else None
+                candidates.insert(0, real_current)
+
+        # Aplicar novamente o shell atual sem perder o caminho real já listado.
+        if current:
+            real_current = os.path.realpath(current)
+            if real_current in candidates:
+                candidates.remove(real_current)
+                candidates.insert(0, real_current)
 
         return candidates
 
