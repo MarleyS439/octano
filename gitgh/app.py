@@ -24,26 +24,84 @@ import sys
 
 from . import __version__
 
-_USAGE = """\
-Octano — gerenciador git + GitHub (KDE Plasma / PySide6).
+_DEVELOPER = "MarleyS439"
+_REPOSITORY = "https://github.com/MarleyS439/octano"
+_LICENSE = "MIT"
+
+_USAGE_PT = """\
+Octano — gerenciador git + GitHub (KDE Plasma / PySide6)
+Versão: {version}
+Desenvolvedor: {developer}
+Repositório: {repository}
+Licença: {license}
 
 Uso:
   octano [CAMINHO]        Abre a janela no repositório indicado
-                          (ou no diretório atual, se for um repositório).
-  octano open [CAMINHO]   Forma explícita de abrir a janela.
-  octano recent           Lista os repositórios recentes.
-  octano doctor           Verifica se git e GitHub CLI (gh) estão disponíveis.
+                          (ou no diretório atual, se for um repositório)
+  octano open [CAMINHO]   Forma explícita de abrir a janela
+  octano recent           Lista os repositórios recentes
+  octano doctor           Verifica git, GitHub CLI (gh), autenticação e tema Qt
 
 Opções:
-  --lang pt|en            Força o idioma da interface nesta execução.
-  -f, --foreground        Mantém a janela presa ao terminal (depuração).
-  --setup-desktop         (Re)registra o lançador no menu e atualiza os caches.
-  -V, --version           Mostra a versão e sai.
-  -h, --help              Mostra esta ajuda e sai.
+  --lang pt|en            Força o idioma desta execução
+  -f, --foreground        Mantém a janela presa ao terminal (depuração)
+  --setup-desktop         (Re)registra o lançador no menu e atualiza os caches
+  -V, --version           Mostra a versão, o desenvolvedor e a licença
+  -h, --help              Mostra esta ajuda e sai
 
-Por padrão, chamado de um terminal, o octano se desacopla dele: o shell
-volta imediatamente e a janela sobrevive ao fechamento do terminal.
+Por padrão, quando chamado de um terminal, o Octano se desacopla dele:
+volta imediatamente ao shell e a janela continua viva após fechar o terminal.
 """
+
+_USAGE_EN = """\
+Octano — git + GitHub manager (KDE Plasma / PySide6)
+Version: {version}
+Developer: {developer}
+Repository: {repository}
+License: {license}
+
+Usage:
+  octano [PATH]           Opens the window for the given repository
+                          (or for the current directory if it is a repository)
+  octano open [PATH]      Explicit form for opening the window
+  octano recent           Lists recent repositories
+  octano doctor           Checks git, GitHub CLI (gh), authentication and Qt theme
+
+Options:
+  --lang pt|en            Forces the language for this run
+  -f, --foreground        Keeps the window attached to the terminal (debugging)
+  --setup-desktop         (Re)registers the launcher in the applications menu
+  -V, --version           Shows version, developer and license
+  -h, --help              Shows this help and exits
+
+By default, when launched from a terminal, Octano detaches from it:
+the shell prompt returns immediately and the window remains alive.
+"""
+
+
+def _usage_text(lang: str = "") -> str:
+    """Devolve o texto de ajuda no idioma solicitado ou no idioma do sistema.
+
+    Args:
+        `lang`: Idioma explícito (`pt` ou `en`). O idioma do sistema é usado
+            quando vazio.
+
+    Returns:
+        Texto completo de ajuda já formatado com a versão atual.
+    """
+    if not lang:
+        lang = os.environ.get("GITGH_LANG", "")
+    if not lang:
+        from locale import getlocale
+        locale_name = getlocale()[0] or ""
+        lang = "pt" if locale_name.lower().startswith("pt") else "en"
+    template = _USAGE_PT if lang.lower().startswith("pt") else _USAGE_EN
+    return template.format(
+        version=__version__,
+        developer=_DEVELOPER,
+        repository=_REPOSITORY,
+        license=_LICENSE,
+    )
 
 
 def _detect_initial_repo(paths: list[str]) -> str:
@@ -335,15 +393,64 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
     return app.exec()
 
 
+def _version_text(lang: str) -> str:
+    """Devolve os detalhes da versão no idioma solicitado."""
+    if lang.lower().startswith("pt"):
+        return (
+            f"Octano {_DEVELOPER} {__version__}\n"
+            f"Desenvolvedor: {_DEVELOPER}\n"
+            f"Repositório: {_REPOSITORY}\n"
+            f"Licença: {_LICENSE}"
+        )
+    return (
+        f"Octano {_DEVELOPER} {__version__}\n"
+        f"Developer: {_DEVELOPER}\n"
+        f"Repository: {_REPOSITORY}\n"
+        f"License: {_LICENSE}"
+    )
+
+
+def _cli_lang(args: list[str]) -> str:
+    """Extrai `--lang` ou `--lang=pt|en` antes de processar o comando."""
+    it = iter(args)
+    for arg in it:
+        if arg == "--lang":
+            value = next(it, "")
+            if value in ("pt", "en"):
+                return value
+        elif arg.startswith("--lang="):
+            value = arg.split("=", 1)[1]
+            if value in ("pt", "en"):
+                return value
+    return os.environ.get("GITGH_LANG", "")
+
+
+def _system_lang() -> str:
+    """Detecta português ou inglês a partir das variáveis do sistema."""
+    locale_name = (
+        os.environ.get("LC_ALL")
+        or os.environ.get("LC_MESSAGES")
+        or os.environ.get("LANG")
+        or ""
+    )
+    if not locale_name:
+        import locale
+        locale_name = locale.getlocale()[0] or ""
+    return "pt" if locale_name.lower().startswith("pt") else "en"
+
+
 def main() -> int:
     """Interpreta os argumentos da linha de comando e despacha o subcomando."""
     args = sys.argv[1:]
+    cli_lang = _cli_lang(args)
+    if cli_lang:
+        os.environ["GITGH_LANG"] = cli_lang
 
     if any(a in ("-h", "--help") for a in args):
-        print(_USAGE, end="")
+        print(_usage_text(cli_lang), end="")
         return 0
     if any(a in ("-V", "--version") for a in args):
-        print(f"Octano {__version__}")
+        print(_version_text(cli_lang or _system_lang()))
         return 0
     if "--setup-desktop" in args:
         from .desktop import setup_desktop_cli
