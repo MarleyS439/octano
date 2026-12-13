@@ -213,6 +213,22 @@ def _configure_kde_theme() -> None:
 
     os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
 
+    # Pipx/PySide6 isola os plugins da instalação; KDE Plasma mantém Breeze em
+    # /usr/lib/qt6/plugins. Acrescentar esses diretórios permite ao Qt carregar
+    # o plugin sem substituir uma configuração QT_PLUGIN_PATH existente.
+    system_plugin_roots = (
+        "/usr/lib/qt6/plugins",
+        "/usr/lib64/qt6/plugins",
+        "/usr/lib/x86_64-linux-gnu/qt6/plugins",
+    )
+    existing_plugin_path = os.environ.get("QT_PLUGIN_PATH", "")
+    plugin_paths = [p for p in existing_plugin_path.split(os.pathsep) if p]
+    for plugin_root in system_plugin_roots:
+        if os.path.isdir(plugin_root) and plugin_root not in plugin_paths:
+            plugin_paths.append(plugin_root)
+    if plugin_paths:
+        os.environ["QT_PLUGIN_PATH"] = os.pathsep.join(plugin_paths)
+
     # "breeze" só é válido quando o plugin de estilo está disponível no ambiente.
     # Em instalações isoladas/offscreen, um override inexistente pode desativar o
     # estilo automaticamente ou produzir o aviso: invalid style override 'breeze'.
