@@ -18,6 +18,8 @@ from .theme import icon, setup_resizable_columns, status_color
 
 
 class HistoryPanel(QWidget):
+    """Painel de histórico: lista de commits, detalhes e diff por commit."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -133,6 +135,7 @@ class HistoryPanel(QWidget):
         self._commits = []
 
     def reload(self) -> None:
+        """Recarrega a lista de commits e os hashes ainda não enviados."""
         if not self.state.has_repo:
             return
         git = self.state.git
@@ -151,6 +154,7 @@ class HistoryPanel(QWidget):
         self._apply_filter()
 
     def _apply_filter(self) -> None:
+        """Repopula a tabela aplicando o filtro por mensagem, autor ou hash."""
         term = self.search.text().strip().lower()
         self.table.setSortingEnabled(False)
         self.table.setRowCount(0)
@@ -191,6 +195,7 @@ class HistoryPanel(QWidget):
         self._show_current()
 
     def _show_current(self) -> None:
+        """Renderiza os detalhes do commit selecionado e carrega seu diff."""
         c = self._current
         if not c:
             self.details.clear()

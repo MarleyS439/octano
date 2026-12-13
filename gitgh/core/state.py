@@ -19,6 +19,8 @@ from .tasks import submit
 
 
 class AppState(QObject):
+    """Serviços compartilhados e sinais que coordenam a interface."""
+
     # Ciclo de vida do repositório
     repo_opened = Signal(str)       # caminho raiz
     repo_closed = Signal()
@@ -49,6 +51,7 @@ class AppState(QObject):
 
     # ------------------------------------------------------------- repositório
     def open_repo(self, path: str) -> bool:
+        """Abre ``path`` como repositório atual; ``False`` se não for um repo válido."""
         path = os.path.abspath(os.path.expanduser(path))
         if not os.path.isdir(path):
             self.repo_invalid.emit(path)
@@ -103,14 +106,17 @@ class AppState(QObject):
         self.run(fn, on_done=done, busy_msg=busy_msg)
 
     def _push_busy(self, msg: str) -> None:
+        """Incrementa o contador de tarefas ocupadas e avisa a interface."""
         self._busy += 1
         self.busy_changed.emit(True, msg)
 
     def _pop_busy(self) -> None:
+        """Decrementa o contador e avisa quando não resta tarefa."""
         self._busy = max(0, self._busy - 1)
         if self._busy == 0:
             self.busy_changed.emit(False, "")
 
     @property
     def has_repo(self) -> bool:
+        """Indica se há um repositório aberto."""
         return self.repo_root is not None

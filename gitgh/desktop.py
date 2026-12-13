@@ -1,5 +1,4 @@
-"""
-Integração com o menu de aplicativos (lançador .desktop + ícone).
+"""Integração com o menu de aplicativos (lançador .desktop + ícone).
 
 Tudo é feito no nível do usuário (sem ``sudo``) e de forma tolerante a falhas:
 qualquer erro é ignorado para nunca impedir o aplicativo de abrir.
@@ -31,6 +30,7 @@ StartupWMClass=octano
 
 
 def _data_home() -> Path:
+    """Devolve o diretório de dados do usuário (``XDG_DATA_HOME``)."""
     return Path(os.environ.get("XDG_DATA_HOME") or (Path.home() / ".local" / "share"))
 
 
@@ -40,14 +40,10 @@ def _icon_source() -> Path:
 
 
 def _run(args: list[str]) -> None:
-    """
-    Executa um utilitário de cache em silêncio, sem nunca falhar.
+    """Executa um utilitário de cache em silêncio, sem nunca falhar.
 
-    Args:
-        args: Lista de argumentos
-
-    Returns:
-        None
+    Falhas de execução são ignoradas de propósito: a integração com o menu é
+    acessória e não pode impedir a abertura do aplicativo.
     """
     try:
         subprocess.run(
@@ -58,15 +54,8 @@ def _run(args: list[str]) -> None:
         pass
 
 
-
 def _refresh_caches(apps: Path, icon_root: Path) -> None:
-    """
-    Atualiza os cache do Desktop
-
-    Args:
-        apps (Path): Caminho do path de apps
-        icon_root (Path): Caminho do diretório de ícones
-    """
+    """Atualiza os caches de lançadores e de ícones do ambiente gráfico."""
     if shutil.which("update-desktop-database"):
         _run(["update-desktop-database", str(apps)])
     if shutil.which("gtk-update-icon-cache"):
@@ -77,10 +66,11 @@ def _refresh_caches(apps: Path, icon_root: Path) -> None:
             break
 
 
-
 def ensure_integration(force: bool = False) -> bool:
-    """
+    """Garante o lançador e o ícone do Octano no menu do usuário.
 
+    Só grava quando o conteúdo instalado difere do esperado. Devolve ``True``
+    se algo foi criado ou atualizado.
     """
     if sys.platform != "linux" or os.environ.get("OCTANO_NO_DESKTOP"):
         return False
@@ -117,13 +107,11 @@ def ensure_integration(force: bool = False) -> bool:
     return changed
 
 
-
 def setup_desktop_cli() -> int:
-    """
-    Configura o lançador e ícone do Octano no menu do sistema.
+    """Configura o lançador e o ícone do Octano no menu do sistema.
 
-    Returns:
-        int: 0 se a configuração for bem-sucedida, 1 se não for.
+    Devolve ``0`` em caso de sucesso (inclusive fora do Linux, onde a
+    integração não se aplica).
     """
     if sys.platform != "linux":
         print("Integração com menu disponível apenas no Linux.")

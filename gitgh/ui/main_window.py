@@ -50,6 +50,8 @@ def _tilde_path(path: str) -> str:
 
 
 class _CloneDialog(QDialog):
+    """Diálogo para clonar um repositório: URL de origem e pasta de destino."""
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Clonar repositório")
@@ -78,6 +80,8 @@ class _CloneDialog(QDialog):
 
 
 class MainWindow(QMainWindow):
+    """Janela principal: abas, barra de ferramentas, menu e bandeja do sistema."""
+
     def __init__(self, state: AppState) -> None:
         super().__init__()
         self.state = state
@@ -179,7 +183,6 @@ class MainWindow(QMainWindow):
         self.open_action.triggered.connect(self._open_dialog)
         tb.addAction(self.open_action)
 
-        # Ver todos os repositórios do GitHub e clonar o escolhido.
         self.browse_action = QAction(icon("github", "applications-internet"),
                                      "Meus repositórios", self)
         self.browse_action.setToolTip(
@@ -845,6 +848,7 @@ class MainWindow(QMainWindow):
                            busy_msg=t("Inicializando…"))
 
     def _update_header(self) -> None:
+        """Atualiza o rodapé, o banner de conflitos e a sugestão de próximo passo."""
         if not self.state.has_repo:
             return
         self._last_auto_refresh_ts = time.monotonic()
@@ -921,6 +925,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------- ações
     def _quick(self, kind: str) -> None:
+        """Executa fetch/pull/push em segundo plano e atualiza o estado."""
         if not self.state.has_repo:
             QMessageBox.information(self, t("Sem repositório"), t("Abra um repositório primeiro."))
             return
@@ -979,6 +984,7 @@ class MainWindow(QMainWindow):
             self._do_pull(rebase, False)
 
     def _do_pull(self, rebase: bool, stash: bool) -> None:
+        """Faz o pull, guardando as alterações locais no stash quando pedido."""
         git = self.state.git
 
         def work():
@@ -1328,6 +1334,7 @@ class MainWindow(QMainWindow):
         self._last_auto_refresh_ts = 0.0
 
     def _watch_repo(self, root: Optional[str]) -> None:
+        """Passa a observar o .git do repositório para disparar a atualização automática."""
         files = self._fs_watcher.files()
         if files:
             self._fs_watcher.removePaths(files)

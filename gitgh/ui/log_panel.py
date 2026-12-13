@@ -34,6 +34,8 @@ class _SortItem(QTableWidgetItem):
 
 
 class LogPanel(QWidget):
+    """Registro da sessão: comandos executados, filtro, detalhes e exportação."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -120,6 +122,7 @@ class LogPanel(QWidget):
         self.table.setItem(row, 4, _SortItem(r.cwd))
 
     def _chronological(self) -> bool:
+        """Indica se a tabela está ordenada por hora crescente (mais antigos no topo)."""
         hh = self.table.horizontalHeader()
         return (hh.sortIndicatorSection() == 0
                 and hh.sortIndicatorOrder() == Qt.SortOrder.AscendingOrder)

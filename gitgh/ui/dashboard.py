@@ -27,6 +27,8 @@ def _tilde(path: str) -> str:
 
 
 class DashboardPanel(QWidget):
+    """Visão geral: resumo do repositório, commits recentes e ações rápidas."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -78,6 +80,7 @@ class DashboardPanel(QWidget):
         self.commits.clear()
 
     def reload(self) -> None:
+        """Recarrega o resumo do repositório e os commits recentes."""
         if not self.state.has_repo:
             self.summary.setHtml("<p>Nenhum repositório aberto.</p>")
             return
@@ -99,6 +102,7 @@ class DashboardPanel(QWidget):
         self.state.run(work, on_done=self._render, busy_msg="Atualizando visão geral…")
 
     def _render(self, data: dict) -> None:
+        """Monta o HTML do resumo e da lista de commits recentes."""
         status = data["status"]
         accent = status_color("accent").name()
         ok = status_color("ok").name()

@@ -85,6 +85,8 @@ class _NewStashDialog(QDialog):
 
 
 class BranchPanel(QWidget):
+    """Painel de ramos: branches locais/remotas, tags e stashes com menu de ações."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -118,6 +120,7 @@ class BranchPanel(QWidget):
         root.addWidget(self.tree, 1)
 
     def reload(self) -> None:
+        """Recarrega branches, tags e stashes em segundo plano."""
         if not self.state.has_repo:
             return
         git = self.state.git

@@ -28,6 +28,8 @@ _MAX_SIDE_ROWS = 8000
 
 @dataclass
 class DiffOptions:
+    """Opções de exibição do diff, compartilhadas pela barra e pela renderização."""
+
     mode: str = "unified"   # 'unified' | 'side'
     context: int = 3
     ignore_ws: bool = False
@@ -37,6 +39,8 @@ class DiffOptions:
 
 
 class DiffView(QWidget):
+    """Visualizador de diffs nos modos unificado e lado a lado."""
+
     options_changed = Signal()
     hunk_stage = Signal(str)     # patch
     hunk_unstage = Signal(str)   # patch
@@ -132,7 +136,6 @@ class DiffView(QWidget):
         layout.addWidget(self.hunk_bar)
         self.hunk_bar.setVisible(False)
 
-        # Conteúdo
         self.stack = QStackedWidget()
         self.unified = DiffCodeEdit()
         self.highlighter = DiffHighlighter(self.unified.document())
@@ -175,11 +178,12 @@ class DiffView(QWidget):
 
     # ----------------------------------------------------------- API pública
     def set_hunk_context(self, mode: str) -> None:
-        """mode: 'none' | 'unstaged' | 'staged'."""
+        """Define o contexto dos hunks: 'none', 'unstaged' ou 'staged'."""
         self._hunk_mode = mode
         self._update_hunk_bar()
 
     def render_diff(self, text: str, title: str = "", is_untracked: bool = False) -> None:
+        """Renderiza o texto de diff, com título e marca de arquivo não rastreado."""
         self._raw = text or ""
         self._title = title
         self._is_untracked = is_untracked
@@ -189,7 +193,7 @@ class DiffView(QWidget):
 
     @staticmethod
     def _strip_preamble(raw: str) -> str:
-        """Remove o cabeçalho do ``git show`` (commit/autor/mensagem); mantém só o diff."""
+        """Remove o cabeçalho do ``git show`` (commit/autor/mensagem) e mantém só o diff."""
         lines = raw.split("\n")
         for i, ln in enumerate(lines):
             if ln.startswith("diff --git") or ln.startswith("diff --cc") or ln.startswith("--- "):
@@ -197,6 +201,7 @@ class DiffView(QWidget):
         return raw
 
     def clear(self) -> None:
+        """Limpa o diff exibido e volta ao estado vazio."""
         self._raw = ""
         self._display_text = ""
         self._files = []
@@ -206,6 +211,7 @@ class DiffView(QWidget):
 
     # ------------------------------------------------------------ renderização
     def _render(self) -> None:
+        """Redesenha o diff conforme o modo e as opções correntes."""
         if not self._raw.strip():
             self._show_placeholder("Sem alterações neste arquivo.")
             self._update_hunk_bar()
@@ -226,12 +232,14 @@ class DiffView(QWidget):
         self._update_hunk_bar()
 
     def _show_placeholder(self, msg: str) -> None:
+        """Mostra uma mensagem no lugar do diff."""
         self.stack.setCurrentWidget(self.unified)
         self.unified.setPlainText("")
         self.unified.setPlaceholderText(msg)
         self.stats_lbl.setText("")
 
     def _update_stats(self) -> None:
+        """Atualiza o total de linhas adicionadas e removidas."""
         added = sum(f.added for f in self._files)
         removed = sum(f.removed for f in self._files)
         binary = any(f.is_binary for f in self._files)
@@ -244,6 +252,7 @@ class DiffView(QWidget):
             f"<span style='color:{c.del_fg.name()}'>−{removed}</span>")
 
     def _build_side_html(self) -> str:
+        """Monta o HTML da visão lado a lado, com realce de sintaxe e de palavras."""
         c = diff_colors()
         sc = syntax.syntax_colors()
         self._scolors = {
@@ -332,6 +341,7 @@ class DiffView(QWidget):
         return html.escape(text).replace(" ", "&nbsp;")
 
     def _syntax_html(self, lang, text: str) -> str:
+        """Monta o HTML do texto com realce de sintaxe."""
         if not text:
             return "&nbsp;"
         if not lang:
@@ -357,9 +367,11 @@ class DiffView(QWidget):
         return "".join(out) or "&nbsp;"
 
     def _cell(self, text: str, cls: str, lang=None) -> str:
+        """Monta a célula HTML de uma linha, aplicando o realce."""
         return f"<td class='{cls}' width='50%'>{self._syntax_html(lang, text)}</td>"
 
     def _segmented(self, segments, fallback: str, span_cls: str, td_cls: str, lang=None) -> str:
+        """Monta a célula com os trechos alterados destacados."""
         if not segments:
             return f"<td class='{td_cls}' width='50%'>{self._syntax_html(lang, fallback)}</td>"
         out = []
@@ -372,6 +384,7 @@ class DiffView(QWidget):
 
     # -------------------------------------------------------- navegador de arquivos
     def _update_file_bar(self) -> None:
+        """Preenche o seletor de arquivos quando o diff tem mais de um."""
         multi = len(self._files) > 1
         self.file_bar.setVisible(multi)
         if not multi:
@@ -383,6 +396,7 @@ class DiffView(QWidget):
         self.file_box.blockSignals(False)
 
     def _scroll_to_file(self, idx: int) -> None:
+        """Rola a visão até o arquivo escolhido no seletor."""
         if idx < 0 or idx >= len(self._files):
             return
         if self.options.mode == "side":
@@ -403,6 +417,7 @@ class DiffView(QWidget):
 
     # ---------------------------------------------------------- ações de hunk
     def _update_hunk_bar(self) -> None:
+        """Preenche o seletor de hunks e ajusta os botões de ação."""
         self._hunk_index = [(f, h) for f in self._files for h in f.hunks]
         has_hunks = bool(self._hunk_index) and self._hunk_mode != "none"
         self.hunk_bar.setVisible(has_hunks)
@@ -419,6 +434,7 @@ class DiffView(QWidget):
         self.unstage_btn.setVisible(staged)
 
     def _current_patch(self) -> Optional[str]:
+        """Devolve o patch do hunk selecionado, ou None."""
         idx = self.hunk_box.currentIndex()
         if idx < 0 or idx >= len(self._hunk_index):
             return None
@@ -426,7 +442,7 @@ class DiffView(QWidget):
         return dfile.patch_for_hunk(hunk)
 
     def _scroll_to_hunk(self) -> None:
-        # Posiciona o cursor na linha @@ do hunk no modo unificado.
+        """Rola até o hunk escolhido no modo unificado."""
         if self.options.mode != "unified":
             return
         idx = self.hunk_box.currentIndex()
@@ -457,6 +473,7 @@ class DiffView(QWidget):
             self.hunk_discard.emit(patch)
 
     def refresh_palette(self) -> None:
+        """Reaplica a paleta ao realce e redesenha a visão lado a lado."""
         self.highlighter.refresh_palette()
         if self.options.mode == "side":
             self._render()

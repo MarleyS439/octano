@@ -17,6 +17,7 @@ _LANG: str | None = None
 
 
 def lang() -> str:
+    """Devolve o idioma ativo (``pt`` ou ``en``), detectado uma única vez."""
     global _LANG
     if _LANG is None:
         forced = os.environ.get("GITGH_LANG", "").strip().lower()

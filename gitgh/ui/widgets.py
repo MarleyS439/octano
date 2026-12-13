@@ -19,7 +19,7 @@ _URL_RE = re.compile(r"https?://[^\s'\"<>()\[\]{}]+")
 def set_tab_badge(tabs, index: int, label: str, count: int) -> None:
     """Mostra um contador na aba: ``label (n)`` quando ``count`` > 0, senão só ``label``.
 
-    ``label`` já deve vir traduzido (passe ``t(\"...\")``). Índice inválido é ignorado.
+    ``label`` já deve vir traduzido (passe ``t("texto")``). Índice inválido é ignorado.
     """
     if index < 0:
         return
@@ -27,10 +27,10 @@ def set_tab_badge(tabs, index: int, label: str, count: int) -> None:
 
 
 class LinkedTextOutput(QPlainTextEdit):
-    """Saída de texto só-leitura que destaca URLs http(s) e as abre com
-    Ctrl+clique — assim não é preciso copiar o link inteiro.
+    """Saída de texto só-leitura com URLs http(s) abertas por Ctrl+clique.
 
-    Pensado para as saídas de dados (ex.: detalhe de workflow, registro de
+    Os links são sublinhados no texto, para não ser preciso copiar a URL
+    inteira. Pensado para as saídas de dados (detalhe de workflow, registro de
     comandos), onde o GitHub costuma imprimir URLs.
     """
 
@@ -42,6 +42,7 @@ class LinkedTextOutput(QPlainTextEdit):
         self.textChanged.connect(self._rescan_links)
 
     def _rescan_links(self) -> None:
+        """Localiza as URLs http(s) do texto e as sublinha como links."""
         text = self.toPlainText()
         self._spans = []
         selections = []
@@ -63,6 +64,7 @@ class LinkedTextOutput(QPlainTextEdit):
         self.setExtraSelections(selections)
 
     def _url_at(self, pos) -> str:
+        """Devolve a URL sob a posição do mouse, ou string vazia."""
         cursor = self.cursorForPosition(pos)
         idx = cursor.position()
         for start, end, url in self._spans:
@@ -135,6 +137,7 @@ class SuggestionBar(QFrame):
         self.setVisible(False)
 
     def show_suggestion(self, text: str, action_text: str, callback) -> None:
+        """Preenche a barra e a exibe, guardando o callback do botão de ação."""
         self._text.setText(text)
         self._action.setText(action_text)
         self._callback = callback

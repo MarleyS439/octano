@@ -52,6 +52,8 @@ _SQL_KW = [
 
 @dataclass
 class LangRules:
+    """Regras de realce de uma linguagem (palavras-chave, comentários, strings)."""
+
     keywords: list[str]
     line_comments: list[str] = field(default_factory=list)
     block_comment: Optional[tuple[str, str]] = None
@@ -88,6 +90,7 @@ _BASENAME_MAP = {
 
 
 def lang_for_path(path: Optional[str]) -> Optional[str]:
+    """Escolhe a linguagem de realce a partir do nome/extensão do arquivo."""
     if not path:
         return None
     import os
@@ -101,6 +104,8 @@ def lang_for_path(path: Optional[str]) -> Optional[str]:
 # -------------------------------------------------------------- compilação
 @dataclass
 class CompiledRules:
+    """Regras de ``LangRules`` já compiladas em expressões regulares."""
+
     comment_res: list[re.Pattern]
     string_res: list[re.Pattern]
     number_re: re.Pattern
@@ -112,6 +117,7 @@ _cache: dict[str, CompiledRules] = {}
 
 
 def compiled_rules(lang: str) -> Optional[CompiledRules]:
+    """Devolve as regras compiladas da linguagem, com cache em memória."""
     if lang in _cache:
         return _cache[lang]
     rules = _LANGS.get(lang)
@@ -137,6 +143,8 @@ def compiled_rules(lang: str) -> Optional[CompiledRules]:
 # ------------------------------------------------------------------- cores
 @dataclass
 class SyntaxColors:
+    """Cores de cada tipo de token do realce de sintaxe."""
+
     keyword: QColor
     string: QColor
     comment: QColor
@@ -145,6 +153,7 @@ class SyntaxColors:
 
 
 def syntax_colors() -> SyntaxColors:
+    """Monta a paleta de realce conforme o tema claro ou escuro."""
     if is_dark():
         return SyntaxColors(
             keyword=QColor(197, 134, 192), string=QColor(206, 145, 120),
@@ -157,6 +166,7 @@ def syntax_colors() -> SyntaxColors:
 
 
 def make_formats() -> dict[str, QTextCharFormat]:
+    """Cria um formato de texto (cor, negrito, itálico) por tipo de token."""
     c = syntax_colors()
     out: dict[str, QTextCharFormat] = {}
     for name, color, bold, italic in [

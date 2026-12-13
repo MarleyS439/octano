@@ -16,6 +16,8 @@ _HUNK_RE = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
 
 @dataclass
 class DiffLine:
+    """Uma linha de diff unificado, com o número nas versões antiga e nova."""
+
     kind: str           # 'context' | 'add' | 'del'
     text: str
     old_no: Optional[int] = None
@@ -24,6 +26,8 @@ class DiffLine:
 
 @dataclass
 class Hunk:
+    """Um trecho contínuo de alterações (hunk) de um diff."""
+
     header: str
     old_start: int
     old_count: int
@@ -34,11 +38,14 @@ class Hunk:
 
     @property
     def summary(self) -> str:
+        """Devolve o cabeçalho do hunk ou um intervalo equivalente."""
         return self.header.strip() or f"@@ -{self.old_start} +{self.new_start} @@"
 
 
 @dataclass
 class DiffFile:
+    """Um arquivo alterado, com metadados e a lista de hunks."""
+
     old_path: str = ""
     new_path: str = ""
     header: list[str] = field(default_factory=list)
@@ -51,14 +58,17 @@ class DiffFile:
 
     @property
     def path(self) -> str:
+        """Caminho do arquivo, com preferência pelo lado novo."""
         return self.new_path or self.old_path
 
     @property
     def added(self) -> int:
+        """Número de linhas adicionadas no arquivo."""
         return sum(1 for h in self.hunks for l in h.lines if l.kind == "add")
 
     @property
     def removed(self) -> int:
+        """Número de linhas removidas no arquivo."""
         return sum(1 for h in self.hunks for l in h.lines if l.kind == "del")
 
     def patch_for_hunk(self, hunk: Hunk) -> str:
@@ -70,6 +80,7 @@ class DiffFile:
 
 
 def parse_diff(text: str) -> list[DiffFile]:
+    """Transforma a saída de ``git diff`` em uma lista de :class:`DiffFile`."""
     files: list[DiffFile] = []
     if not text:
         return files
@@ -162,6 +173,8 @@ def parse_diff(text: str) -> list[DiffFile]:
 # --------------------------------------------------------------- lado a lado
 @dataclass
 class SideRow:
+    """Uma linha da visão lado a lado de um diff."""
+
     kind: str  # 'context' | 'add' | 'del' | 'mod' | 'hunk'
     left_no: Optional[int] = None
     left_text: str = ""
@@ -196,7 +209,7 @@ def _word_segments(a: str, b: str) -> tuple[list[tuple[str, bool]], list[tuple[s
 
 
 def build_side_by_side(dfile: DiffFile, word_level: bool = True) -> list[SideRow]:
-    """Converte os hunks de um arquivo em linhas pareadas esquerda/direita."""
+    """Transforma os hunks de um arquivo em linhas pareadas esquerda/direita."""
     rows: list[SideRow] = []
     for hunk in dfile.hunks:
         rows.append(SideRow(kind="hunk", left_text=hunk.summary))

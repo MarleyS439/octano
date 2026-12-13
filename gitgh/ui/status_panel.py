@@ -22,6 +22,8 @@ _ROLE_FILE = Qt.ItemDataRole.UserRole + 1    # FileStatus
 
 
 class StatusPanel(QWidget):
+    """Painel de alterações: seções de arquivos, commit e diff do item selecionado."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -80,7 +82,6 @@ class StatusPanel(QWidget):
         self.tree.itemDoubleClicked.connect(self._on_double_click)
         lv.addWidget(self.tree, 1)
 
-        # Caixa de commit
         lv.addWidget(QLabel("Mensagem de commit:"))
         self.msg = QPlainTextEdit()
         self.msg.setPlaceholderText("Resumo na primeira linha; corpo opcional após uma linha em branco.")
@@ -125,6 +126,7 @@ class StatusPanel(QWidget):
         self.diff.clear()
 
     def reload(self) -> None:
+        """Recarrega o status do repositório em segundo plano."""
         if not self.state.has_repo:
             return
         git = self.state.git
@@ -139,6 +141,7 @@ class StatusPanel(QWidget):
         ConflictDialog(self.state, self).exec()
 
     def _apply_status(self, status: RepoStatus) -> None:
+        """Reconstrói a árvore por seção, preservando a seleção anterior."""
         self._status = status
         self.conflict_btn.setVisible(bool(status.conflicted))
         selected_paths = {self._item_key(i) for i in self.tree.selectedItems()
@@ -220,6 +223,7 @@ class StatusPanel(QWidget):
         self._refresh_current_diff()
 
     def _refresh_current_diff(self) -> None:
+        """Carrega o diff adequado ao tipo do item (staged, unstaged ou não rastreado)."""
         items = [i for i in self.tree.selectedItems() if i.data(0, _ROLE_FILE)]
         if not items:
             self.diff.clear()
@@ -355,6 +359,7 @@ class StatusPanel(QWidget):
         self._do_commit(push=True)
 
     def _do_commit(self, push: bool) -> None:
+        """Executa o commit (preparando tudo se preciso) e o push quando pedido."""
         message = self.msg.toPlainText().strip()
         amend = self.amend_chk.isChecked()
         if not message and not amend:

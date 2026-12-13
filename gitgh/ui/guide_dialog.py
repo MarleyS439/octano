@@ -19,12 +19,12 @@ from .theme import icon
 
 # ---------------------------------------------------------------- conteúdo
 def _topics() -> list[tuple[str, str, str]]:
-    """Lista de (chave, título, html) no idioma atual."""
+    """Devolve os tópicos do guia no idioma atual."""
     return _topics_en() if lang() == "en" else _topics_pt()
 
 
 def _topics_pt() -> list[tuple[str, str, str]]:
-    """Lista de (chave, título, html)."""
+    """Devolve os tópicos do guia em português."""
     return [
         ("fluxo", "Fluxo de desenvolvimento recomendado", """
 <h2>Um caminho simples do zero ao deploy</h2>
@@ -492,7 +492,7 @@ da mesma parte do arquivo.</li>
 
 
 def _topics_en() -> list[tuple[str, str, str]]:
-    """List of (key, title, html) in English."""
+    """Devolve os tópicos do guia em inglês."""
     return [
         ("fluxo", "Recommended development flow", """
 <h2>A simple path from scratch to deploy</h2>
@@ -968,6 +968,8 @@ p.warn { border-left: 3px solid #e6a23c; padding-left: 8px; }
 
 
 class GitGuideDialog(QDialog):
+    """Guia do Git offline, com busca e tópicos explicativos."""
+
     def __init__(self, state=None, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Guia do Git")
@@ -1012,6 +1014,7 @@ class GitGuideDialog(QDialog):
         split.setSizes([250, 650])
 
     def _fill_list(self, _q: str = "") -> None:
+        """Filtra os tópicos pela busca e repovoa a lista."""
         q = self.search.text().strip().lower()
         self.topics.blockSignals(True)
         self.topics.clear()
@@ -1028,6 +1031,7 @@ class GitGuideDialog(QDialog):
             self.view.clear()
 
     def _show(self, cur: Optional[QListWidgetItem], _prev=None) -> None:
+        """Exibe o conteúdo do tópico selecionado."""
         if cur is None:
             return
         key = cur.data(Qt.ItemDataRole.UserRole)

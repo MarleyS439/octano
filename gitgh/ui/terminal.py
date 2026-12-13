@@ -1,6 +1,6 @@
-"""Shell interativo embutido, apoiado por um PTY real no Linux.
+r"""Shell interativo embutido, apoiado por um PTY real no Linux.
 
-Mantém um modelo simplificado de tela (trata \\r, \\b, \\t, limpeza de linha e
+Mantém um modelo simplificado de tela (trata \r, \b, \t, limpeza de linha e
 interpreta cores ANSI/SGR, inclusive 256 cores e truecolor), o que torna a saída
 de comandos — inclusive barras de progresso coloridas — legível e com as cores
 originais, sem um emulador de terminal completo.
@@ -154,12 +154,14 @@ class AnsiScreen:
         self._csi = ""
 
     def reset(self) -> None:
+        """Zera a tela e o estilo corrente."""
         self.lines = []
         self.cur_chars = []
         self.cur_styles = []
         self.col = 0
 
     def feed(self, text: str) -> None:
+        """Alimenta o modelo com um trecho de texto vindo do PTY."""
         for ch in text:
             self._feed_char(ch)
         if len(self.lines) > self.max_lines:
@@ -230,6 +232,7 @@ class AnsiScreen:
             self._overwrite(ch)
 
     def _handle_csi(self, final: str) -> None:
+        """Despacha um comando CSI já completo (parâmetros + caractere final)."""
         if final == "m":
             self._apply_sgr(self._csi)
         elif final == "J" and self._csi in ("2", "3"):
@@ -244,12 +247,14 @@ class AnsiScreen:
 
     @staticmethod
     def _csi_int(csi: str, default: int) -> int:
+        """Interpreta o parâmetro CSI como inteiro, usando o padrão se falhar."""
         try:
             return int(csi)
         except ValueError:
             return default
 
     def _erase_line(self, mode: str) -> None:
+        """Apaga parte da linha atual conforme o modo CSI (0, 1 ou 2)."""
         if mode in ("", "0"):            # do cursor até o fim
             del self.cur_chars[self.col:]
             del self.cur_styles[self.col:]
@@ -262,6 +267,7 @@ class AnsiScreen:
             self.cur_styles = []
 
     def _apply_sgr(self, csi: str) -> None:
+        """Aplica um comando SGR (cores/estilos) ao estilo corrente."""
         nums = csi.split(";") if csi else ["0"]
         fg, bg, bold, italic, underline, inverse, dim = self.style
         i = 0
@@ -327,6 +333,7 @@ class AnsiScreen:
 
     @staticmethod
     def _runs(chars: list[str], styles: list[Style]) -> list[Run]:
+        """Agrupa caracteres de mesmo estilo em trechos consecutivos."""
         runs: list[Run] = []
         buf: list[str] = []
         last: Optional[Style] = None
@@ -343,6 +350,7 @@ class AnsiScreen:
         return runs
 
     def _overwrite(self, s: str) -> None:
+        """Escreve texto na posição atual, sobrescrevendo a linha."""
         for ch in s:
             while self.col > len(self.cur_chars):
                 self.cur_chars.append(" ")
@@ -356,15 +364,19 @@ class AnsiScreen:
             self.col += 1
 
     def render_runs(self) -> list[list[Run]]:
+        """Devolve as linhas concluídas mais a linha em edição."""
         return self.lines + [self._runs(self.cur_chars, self.cur_styles)]
 
     def text(self) -> str:
+        """Devolve o texto da tela sem estilos."""
         lines = ["".join(seg for seg, _ in line) for line in self.lines]
         lines.append("".join(self.cur_chars))
         return "\n".join(lines)
 
 
 class TerminalPanel(QWidget):
+    """Painel de terminal com shell real embutido e histórico de comandos."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -450,9 +462,11 @@ class TerminalPanel(QWidget):
 
     # -------------------------------------------------------------- ciclo
     def _on_repo(self, _path: str) -> None:
+        """Reinicia o shell ao abrir outro repositório."""
         self.start_shell()
 
     def start_shell(self) -> None:
+        """Inicia o shell num PTY, com o diretório do repositório aberto."""
         if not _PTY_OK:
             return
         self._terminate()
@@ -491,6 +505,7 @@ class TerminalPanel(QWidget):
     _MAX_COLS = 160  # limite de largura do terminal
 
     def _winsize_values(self) -> tuple[int, int]:
+        """Calcula linhas e colunas do terminal a partir do tamanho em pixels."""
         fm = self.output.fontMetrics()
         char_w = max(1, fm.horizontalAdvance("M"))
         line_h = max(1, fm.height())
@@ -502,6 +517,7 @@ class TerminalPanel(QWidget):
         return rows, cols
 
     def _update_winsize(self) -> None:
+        """Propaga o tamanho atual da tela para o PTY."""
         if self._master_fd is None or not _PTY_OK:
             return
         rows, cols = self._winsize_values()
@@ -513,6 +529,7 @@ class TerminalPanel(QWidget):
 
     @staticmethod
     def _preexec() -> None:  # pragma: no cover - roda no filho
+        """Torna o PTY o terminal de controle do processo filho."""
         try:
             fcntl.ioctl(0, termios.TIOCSCTTY, 0)
         except OSError:
@@ -520,12 +537,14 @@ class TerminalPanel(QWidget):
 
     @staticmethod
     def _set_winsize(fd: int, rows: int, cols: int) -> None:
+        """Ajusta o tamanho do PTY em linhas e colunas."""
         try:
             fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
         except OSError:
             pass
 
     def _on_readable(self) -> None:
+        """Lê a saída disponível do PTY e agenda a renderização."""
         if self._master_fd is None:
             return
         try:
@@ -548,12 +567,14 @@ class TerminalPanel(QWidget):
             self._on_shell_exit()
 
     def _schedule_render(self) -> None:
+        """Agenda a renderização, agrupando várias leituras num só desenho."""
         if self._render_pending:
             return
         self._render_pending = True
         QTimer.singleShot(30, self._render)
 
     def _render(self) -> None:
+        """Redesenha a saída a partir do modelo de tela, preservando as cores."""
         self._render_pending = False
         out = self.output
         out.blockSignals(True)
@@ -575,6 +596,7 @@ class TerminalPanel(QWidget):
         sb.setValue(sb.maximum())
 
     def _format_for(self, style) -> QTextCharFormat:
+        """Devolve o formato Qt para o estilo, com cache."""
         fmt = self._fmt_cache.get(style)
         if fmt is not None:
             return fmt
@@ -602,6 +624,7 @@ class TerminalPanel(QWidget):
 
     @staticmethod
     def _ansi_color(idx) -> QColor:
+        """Traduz um índice ANSI (ou uma tupla RGB) em cor."""
         if isinstance(idx, tuple):
             return QColor(*idx)
         if idx < 16:
@@ -613,6 +636,7 @@ class TerminalPanel(QWidget):
         return QColor(v, v, v)
 
     def _on_shell_exit(self) -> None:
+        """Desativa a leitura e avisa que o shell terminou."""
         if self._notifier:
             self._notifier.setEnabled(False)
         self._screen.feed("\n[shell encerrado — use 'Reiniciar shell']\n")
@@ -621,6 +645,7 @@ class TerminalPanel(QWidget):
 
     # -------------------------------------------------------------- entrada
     def _send_line(self) -> None:
+        """Envia a linha digitada ao shell e registra no histórico."""
         if self._master_fd is None:
             return
         raw = self.input.text()
@@ -631,6 +656,7 @@ class TerminalPanel(QWidget):
         self.input.clear()
 
     def _send_raw(self, data: str) -> None:
+        """Escreve dados brutos no PTY."""
         if self._master_fd is None:
             return
         try:
@@ -676,7 +702,6 @@ class TerminalPanel(QWidget):
                 self.input.setCursorPosition(len(text))
             popup.hide()
             return
-        # popup fechado: dispara a completação com o texto atual
         comp.setCompletionPrefix(self.input.text())
         if comp.completionCount() == 1:
             self.input.setText(comp.currentCompletion())
@@ -685,6 +710,7 @@ class TerminalPanel(QWidget):
             comp.complete()
 
     def _history_nav(self, delta: int) -> None:
+        """Navega pelo histórico de comandos com ↑/↓."""
         if not self._history:
             return
         self._hist_index = max(0, min(len(self._history), self._hist_index + delta))
@@ -694,11 +720,13 @@ class TerminalPanel(QWidget):
             self.input.clear()
 
     def _clear(self) -> None:
+        """Limpa a tela e o modelo."""
         self._screen = AnsiScreen()
         self.output.clear()
 
     # -------------------------------------------------------------- shutdown
     def _terminate(self) -> None:
+        """Encerra o processo do shell e libera o PTY."""
         if self._notifier:
             self._notifier.setEnabled(False)
             self._notifier.deleteLater()
@@ -720,4 +748,5 @@ class TerminalPanel(QWidget):
             self._proc = None
 
     def shutdown(self) -> None:
+        """Encerra o shell ao fechar o painel."""
         self._terminate()

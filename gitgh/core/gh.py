@@ -14,19 +14,24 @@ from .runner import CommandResult, CommandRunner
 
 
 class Gh:
+    """Atalhos de alto nível para o ``gh``, tolerantes a falhas de leitura."""
+
     def __init__(self, runner: CommandRunner, cwd: str = "") -> None:
         self.runner = runner
         self.cwd = cwd
 
     # ------------------------------------------------------------------ util
     def installed(self) -> bool:
+        """Indica se o binário ``gh`` está disponível no PATH."""
         return shutil.which("gh") is not None
 
     def _run(self, args: Sequence[str], timeout: float = 120.0,
              check: bool = False) -> CommandResult:
+        """Executa ``gh`` com os argumentos e devolve o resultado."""
         return self.runner.run(["gh", *args], cwd=self.cwd, timeout=timeout, check=check)
 
     def _json(self, args: Sequence[str]) -> Any:
+        """Executa ``gh`` e interpreta o ``stdout`` como JSON."""
         res = self._run(args)
         if not res.ok:
             raise RuntimeError(res.stderr.strip() or res.error or "falha no gh")
@@ -37,17 +42,21 @@ class Gh:
 
     # ---------------------------------------------------------------- estado
     def version(self) -> str:
+        """Devolve a versão do ``gh`` ou ``indisponível``."""
         res = self._run(["--version"])
         return res.stdout.splitlines()[0] if res.ok and res.stdout else "indisponível"
 
     def auth_status(self) -> str:
+        """Devolve o texto de ``gh auth status`` para exibição."""
         res = self._run(["auth", "status"])
         return res.output or "Sem informação de autenticação."
 
     def is_authenticated(self) -> bool:
+        """Indica se o ``gh`` está autenticado."""
         return self._run(["auth", "status"]).ok
 
     def repo_view(self) -> dict:
+        """Dados do repositório do diretório atual, ou ``error`` em caso de falha."""
         try:
             return self._json(["repo", "view", "--json",
                                "name,owner,description,url,defaultBranchRef,"
@@ -74,6 +83,7 @@ class Gh:
                  "url,updatedAt,mergeable,reviewDecision,labels")
 
     def pr_list(self, state: str = "open", limit: int = 50) -> list[dict]:
+        """Lista pull requests no estado indicado (vazio em caso de falha)."""
         try:
             return self._json(["pr", "list", "--state", state, "--limit", str(limit),
                                "--json", self.PR_FIELDS]) or []
@@ -81,6 +91,7 @@ class Gh:
             return []
 
     def pr_view(self, number: int) -> dict:
+        """Detalhes do pull request, ou ``{"error": ...}`` em caso de falha."""
         try:
             return self._json(["pr", "view", str(number), "--json",
                                self.PR_FIELDS + ",body,commits,additions,deletions,"
@@ -89,13 +100,16 @@ class Gh:
             return {"error": str(exc)}
 
     def pr_diff(self, number: int) -> str:
+        """Devolve o diff cru do pull request."""
         return self._run(["pr", "diff", str(number)]).stdout
 
     def pr_checkout(self, number: int) -> CommandResult:
+        """Faz checkout local da branch do pull request."""
         return self._run(["pr", "checkout", str(number)], check=True, timeout=300)
 
     def pr_create(self, title: str, body: str, base: str = "", head: str = "",
                   draft: bool = False, fill: bool = False) -> CommandResult:
+        """Cria um pull request com os campos indicados."""
         args = ["pr", "create", "--title", title, "--body", body]
         if base:
             args += ["--base", base]
@@ -109,24 +123,29 @@ class Gh:
 
     def pr_merge(self, number: int, method: str = "merge",
                  delete_branch: bool = False) -> CommandResult:
+        """Faz merge do pull request com o ``method`` indicado."""
         args = ["pr", "merge", str(number), f"--{method}"]
         if delete_branch:
             args.append("--delete-branch")
         return self._run(args, check=True, timeout=300)
 
     def pr_close(self, number: int) -> CommandResult:
+        """Fecha o pull request."""
         return self._run(["pr", "close", str(number)], check=True)
 
     def pr_reopen(self, number: int) -> CommandResult:
+        """Reabre o pull request."""
         return self._run(["pr", "reopen", str(number)], check=True)
 
     def pr_ready(self, number: int) -> CommandResult:
+        """Marca o pull request como pronto para revisão."""
         return self._run(["pr", "ready", str(number)], check=True)
 
     # ----------------------------------------------------------------- issues
     ISSUE_FIELDS = "number,title,author,state,url,updatedAt,labels,assignees,comments"
 
     def issue_list(self, state: str = "open", limit: int = 50) -> list[dict]:
+        """Lista issues no estado indicado (vazio em caso de falha)."""
         try:
             return self._json(["issue", "list", "--state", state, "--limit", str(limit),
                                "--json", self.ISSUE_FIELDS]) or []
@@ -134,6 +153,7 @@ class Gh:
             return []
 
     def issue_view(self, number: int) -> dict:
+        """Detalhes da issue, ou ``{"error": ...}`` em caso de falha."""
         try:
             return self._json(["issue", "view", str(number), "--json",
                                self.ISSUE_FIELDS + ",body,createdAt"])
@@ -141,19 +161,23 @@ class Gh:
             return {"error": str(exc)}
 
     def issue_create(self, title: str, body: str, labels: str = "") -> CommandResult:
+        """Cria uma issue com rótulos separados por vírgula."""
         args = ["issue", "create", "--title", title, "--body", body]
         if labels:
             args += ["--label", labels]
         return self._run(args, check=True, timeout=300)
 
     def issue_close(self, number: int) -> CommandResult:
+        """Fecha a issue."""
         return self._run(["issue", "close", str(number)], check=True)
 
     def issue_reopen(self, number: int) -> CommandResult:
+        """Reabre a issue."""
         return self._run(["issue", "reopen", str(number)], check=True)
 
     # ---------------------------------------------------------- workflow runs
     def run_list(self, limit: int = 30) -> list[dict]:
+        """Lista as execuções recentes de workflow."""
         try:
             return self._json(["run", "list", "--limit", str(limit), "--json",
                                "databaseId,name,displayTitle,status,conclusion,"
@@ -162,22 +186,26 @@ class Gh:
             return []
 
     def run_view_log(self, run_id: int) -> str:
+        """Devolve o log completo da execução."""
         return self._run(["run", "view", str(run_id), "--log"], timeout=300).stdout
 
     def run_view_log_failed(self, run_id: int) -> str:
-        """Log apenas dos passos que falharam — mostra direto o erro."""
+        """Devolve o log apenas dos passos que falharam."""
         return self._run(["run", "view", str(run_id), "--log-failed"], timeout=300).stdout
 
     def run_view(self, run_id: int) -> str:
+        """Devolve os detalhes da execução em texto."""
         return self._run(["run", "view", str(run_id)], timeout=120).output
 
     def run_rerun(self, run_id: int, failed_only: bool = False) -> CommandResult:
+        """Reexecuta a execução, opcionalmente só os passos que falharam."""
         args = ["run", "rerun", str(run_id)]
         if failed_only:
             args.append("--failed")
         return self._run(args, check=True)
 
     def run_cancel(self, run_id: int) -> CommandResult:
+        """Cancela a execução."""
         return self._run(["run", "cancel", str(run_id)], check=True)
 
     # ------------------------------------------------------------- auth/token
@@ -193,14 +221,17 @@ class Gh:
                                cwd=self.cwd or None, check=True, timeout=60)
 
     def auth_logout(self, host: str = "github.com") -> CommandResult:
+        """Encerra a autenticação do ``gh`` no host."""
         return self._run(["auth", "logout", "--hostname", host], check=True)
 
     def auth_token(self, host: str = "github.com") -> str:
+        """Devolve o token do ``gh`` para o host (vazio se falhar)."""
         # sensitive=True: o stdout é o PAT; não pode chegar ao log de sessão.
         res = self.runner.run(["gh", "auth", "token", "--hostname", host],
                               cwd=self.cwd, sensitive=True)
         return res.stdout.strip() if res.ok else ""
 
     def browse(self, target: str = "") -> CommandResult:
+        """Resolve a URL de ``target`` no GitHub sem abrir o navegador."""
         args = ["browse", "--no-browser"] if not target else ["browse", target, "--no-browser"]
         return self._run(args)

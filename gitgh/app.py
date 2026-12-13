@@ -47,11 +47,10 @@ volta imediatamente e a janela sobrevive ao fechamento do terminal.
 
 
 def _detect_initial_repo(paths: list[str]) -> str:
-    """Determina qual repositório abrir ao iniciar."""
+    """Devolve o primeiro diretório de ``paths`` ou o diretório atual."""
     for arg in paths:
         if os.path.isdir(arg):
             return os.path.abspath(arg)
-    # Diretório de trabalho atual, se for um repositório.
     return os.getcwd()
 
 
@@ -69,6 +68,7 @@ def _looks_like_repo(path: str) -> bool:
 
 
 def _tilde(path: str) -> str:
+    """Troca o prefixo da pasta pessoal por ``~``, para exibição."""
     home = os.path.expanduser("~")
     if path == home:
         return "~"
@@ -182,6 +182,7 @@ def _detach_from_terminal() -> None:
 
 
 def _run_gui(paths: list[str], foreground: bool = False) -> int:
+    """Abre a janela principal e executa o laço de eventos do Qt."""
     # Resolve o repositório inicial ANTES de desacoplar (depende do cwd atual).
     initial = _detect_initial_repo(paths)
 
@@ -223,7 +224,7 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
 
     state = AppState()
     window = MainWindow(state)
-    translate_tree(window)  # traduz a interface se o sistema estiver em inglês
+    translate_tree(window)
     window.show()
 
     # Abre o repositório inicial (resolvido no topo, antes do desacoplamento).
@@ -238,6 +239,7 @@ def _run_gui(paths: list[str], foreground: bool = False) -> int:
 
 
 def main() -> int:
+    """Interpreta os argumentos da linha de comando e despacha o subcomando."""
     args = sys.argv[1:]
 
     if any(a in ("-h", "--help") for a in args):

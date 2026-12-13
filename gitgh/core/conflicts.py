@@ -7,11 +7,15 @@ from typing import Optional, Union
 
 @dataclass
 class TextSegment:
+    """Trecho de texto sem marcadores de conflito."""
+
     text: str  # pode conter várias linhas (sem o \n final do último bloco)
 
 
 @dataclass
 class ConflictSegment:
+    """Bloco delimitado pelos marcadores de conflito de um merge."""
+
     ours: str
     theirs: str
     base: Optional[str] = None
@@ -19,7 +23,11 @@ class ConflictSegment:
     theirs_label: str = ""
 
     def resolve(self, choice: str) -> str:
-        """choice: 'ours' | 'theirs' | 'both' | 'both_rev' | 'base'."""
+        """Resolve o bloco segundo ``choice``.
+
+        Os valores aceitos são ``ours``, ``theirs``, ``both``, ``both_rev`` e
+        ``base``; qualquer outro devolve string vazia.
+        """
         if choice == "ours":
             return self.ours
         if choice == "theirs":
@@ -34,6 +42,7 @@ class ConflictSegment:
 
     @staticmethod
     def _join(a: str, b: str) -> str:
+        """Concatena ``b`` depois de ``a``, garantindo uma quebra de linha."""
         if a and not a.endswith("\n"):
             a += "\n"
         return a + b
@@ -97,6 +106,7 @@ def parse_conflicts(content: str) -> list[Segment]:
 
 
 def count_conflicts(content: str) -> int:
+    """Conta os blocos de conflito presentes em ``content``."""
     return sum(1 for s in parse_conflicts(content) if isinstance(s, ConflictSegment))
 
 
@@ -118,6 +128,7 @@ def rebuild(segments: list[Segment], choices: list[Optional[str]]) -> str:
 
 
 def _markers(seg: ConflictSegment) -> str:
+    """Remonta um bloco de conflito com os marcadores originais."""
     parts = [f"<<<<<<< {seg.ours_label}\n", seg.ours]
     if not seg.ours.endswith("\n") and seg.ours:
         parts.append("\n")

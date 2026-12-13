@@ -1,5 +1,4 @@
-"""Notificador por polling: avisa sobre pushes nos seus repos e execuções de
-workflow.
+"""Notifica pushes e execuções de workflow consultando o ``gh`` periodicamente.
 
 Um app local não recebe webhooks do GitHub (não há servidor público), então a
 estratégia é consultar o ``gh`` periodicamente e comparar com o estado anterior:
@@ -27,7 +26,7 @@ _SEP = "\x1f"
 
 
 def _head_commit(path: str) -> Optional[tuple[str, int, str]]:
-    """(hash, data do commit, assunto) do HEAD de ``path``; None se não for repo."""
+    """Devolve ``(hash, data do commit, assunto)`` do HEAD; ``None`` se não for repo."""
     try:
         r = subprocess.run(
             ["git", "-C", path, "log", "-1", f"--format=%H{_SEP}%ct{_SEP}%s"],
@@ -44,6 +43,7 @@ def _head_commit(path: str) -> Optional[tuple[str, int, str]]:
 
 
 def _git(path: str, args: list[str], timeout: int = 10) -> Optional[str]:
+    """Executa ``git -C path`` e devolve o stdout, ou ``None`` em falha."""
     try:
         r = subprocess.run(["git", "-C", path] + args,
                            capture_output=True, text=True, timeout=timeout)
@@ -62,7 +62,7 @@ def _fetch(path: str) -> None:
 
 
 def _remote_status(path: str) -> Optional[tuple[str, int, int]]:
-    """(branch, behind, ahead) em relação ao upstream; None se não for repo."""
+    """Devolve ``(branch, behind, ahead)`` em relação ao upstream."""
     branch = _git(path, ["rev-parse", "--abbrev-ref", "HEAD"])
     if branch is None:
         return None
@@ -81,6 +81,8 @@ def _remote_status(path: str) -> Optional[tuple[str, int, int]]:
 
 
 class Notifier(QObject):
+    """Compara o estado do GitHub num timer e emite os avisos."""
+
     notify = Signal(str, str)   # título, corpo
 
     def __init__(self, state: AppState, parent: Optional[QObject] = None) -> None:
@@ -110,9 +112,11 @@ class Notifier(QObject):
 
     # ------------------------------------------------------------- controle
     def is_enabled(self) -> bool:
+        """Indica se o polling periódico está ativo."""
         return self._enabled
 
     def set_enabled(self, on: bool) -> None:
+        """Liga/desliga o polling; ao ligar, refaz a linha de base."""
         self._enabled = on
         if on:
             self._push_baseline = False
@@ -129,6 +133,7 @@ class Notifier(QObject):
 
     # ------------------------------------------------------ sync periódico
     def set_sync_periodic(self, on: bool) -> None:
+        """Liga/desliga o sync periódico dos repositórios monitorados."""
         self.sync_periodic = bool(on)
         if self.sync_periodic and self.sync_interval_min > 0:
             self._sync_timer.start(self.sync_interval_min * 60 * 1000)
@@ -136,18 +141,19 @@ class Notifier(QObject):
             self._sync_timer.stop()
 
     def set_sync_interval(self, minutes: int) -> None:
+        """Define o intervalo do sync periódico em minutos (mínimo 1)."""
         self.sync_interval_min = max(1, int(minutes))
         if self.sync_periodic:
             self._sync_timer.start(self.sync_interval_min * 60 * 1000)
 
     def _sync_tick(self) -> None:
+        """Dispara o sync periódico em modo silencioso."""
         # No automático, só avisa quando há novidade (não repete "tudo em dia").
         self.sync_now(quiet_when_empty=True)
 
     # -------------------------------------------------- sync sob demanda (tray)
     def sync_now(self, quiet_when_empty: bool = False) -> None:
-        """Faz ``git fetch`` nos repositórios monitorados e resume o que há de
-        novo para trazer (behind). Roda em segundo plano.
+        """Faz ``git fetch`` nos repositórios monitorados e resume o que trazer.
 
         ``quiet_when_empty``: no modo periódico, não notifica quando não há
         repositório monitorado nem quando está tudo atualizado.
@@ -183,6 +189,7 @@ class Notifier(QObject):
                        on_error=lambda _m, _e: setattr(self, "_sync_busy", False))
 
     def _summarize_sync(self, results: list) -> None:
+        """Publica o resumo do sync, ordenado por quantidade de commits atrás."""
         self._sync_busy = False
         updated = [(name, behind) for (name, _branch, behind, _ahead) in results if behind]
         if not updated:
@@ -197,16 +204,19 @@ class Notifier(QObject):
             f"{len(updated)} {t('repo(s) com novidades:')} {body}")
 
     def _reset_runs(self) -> None:
+        """Zera o estado das execuções ao abrir outro repositório."""
         self._run_status = {}
         self._run_baseline = False
 
     # ----------------------------------------------------------------- ciclo
     def _tick(self) -> None:
+        """Executa um ciclo de polling, se o notificador estiver ligado."""
         if not self._enabled:
             return
         self._run()
 
     def _run(self) -> None:
+        """Coleta dados do ``gh``/git no pool e agenda o processamento."""
         if self._busy:
             return
         self._busy = True
@@ -240,9 +250,11 @@ class Notifier(QObject):
                        on_error=lambda _m, _e: self._done())
 
     def _done(self) -> None:
+        """Marca o ciclo como concluído."""
         self._busy = False
 
     def _process(self, data: dict) -> None:
+        """Processa os dados coletados e libera o ciclo."""
         try:
             if "repos" in data:
                 self._process_pushes(data["repos"])
@@ -254,6 +266,7 @@ class Notifier(QObject):
             self._busy = False
 
     def _process_commits(self, heads: dict) -> None:
+        """Compara os HEADs recentes e avisa sobre commits novos."""
         for path, (name, h, ct, subj) in (heads or {}).items():
             if self._head_baseline:
                 old = self._head.get(path)
@@ -263,6 +276,7 @@ class Notifier(QObject):
         self._head_baseline = True
 
     def _process_pushes(self, repos: list) -> None:
+        """Compara o ``pushedAt`` de cada repo e avisa sobre pushes novos."""
         new: dict[str, str] = {}
         for r in repos or []:
             name = r.get("nameWithOwner") or r.get("name")
@@ -278,6 +292,7 @@ class Notifier(QObject):
         self._push_baseline = True
 
     def _process_runs(self, runs: list) -> None:
+        """Avisa sobre workflows iniciados ou concluídos."""
         for run in runs or []:
             rid = run.get("databaseId")
             if rid is None:

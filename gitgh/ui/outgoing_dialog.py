@@ -25,6 +25,8 @@ _ROLE = Qt.ItemDataRole.UserRole
 
 
 class OutgoingDialog(QDialog):
+    """Mostra os commits que um ``push`` enviaria e o diff de cada um."""
+
     def __init__(self, state: AppState, ref: str = "HEAD", label: str = "",
                  push_cb: Optional[Callable[[], None]] = None,
                  parent: Optional[QWidget] = None) -> None:
@@ -81,11 +83,13 @@ class OutgoingDialog(QDialog):
         root.addLayout(btns)
 
     def _load(self) -> None:
+        """Busca os commits ainda não enviados ao remoto."""
         git = self.state.git
         self.state.run(lambda: git.unpushed(self._ref), on_done=self._fill,
                        busy_msg="Verificando o que será enviado…")
 
     def _fill(self, commits: list[Commit]) -> None:
+        """Preenche o cabeçalho e a tabela com os commits recebidos."""
         self._commits = commits or []
         n = len(self._commits)
         if n == 0:
@@ -117,12 +121,14 @@ class OutgoingDialog(QDialog):
             self.diff.clear()
 
     def _selected(self) -> Optional[Commit]:
+        """Devolve o commit selecionado, ou ``None`` se não houver."""
         items = self.table.selectedItems()
         if not items:
             return None
         return self.table.item(items[0].row(), 0).data(_ROLE)
 
     def _show_current(self) -> None:
+        """Carrega e exibe o diff do commit selecionado."""
         c = self._selected()
         if not c:
             self.diff.clear()
@@ -136,6 +142,7 @@ class OutgoingDialog(QDialog):
             busy_msg="Carregando commit…")
 
     def _do_push(self) -> None:
+        """Aciona o callback de push e fecha o diálogo."""
         if self._push_cb is not None:
             self._push_cb()
         self.accept()

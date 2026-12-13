@@ -1,3 +1,4 @@
+"""Ponto de entrada para ``python -m gitgh``."""
 import sys
 
 from .app import main

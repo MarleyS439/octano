@@ -16,6 +16,8 @@ from .theme import diff_colors, status_color
 
 
 class DiffHighlighter(QSyntaxHighlighter):
+    """Realce de diff unificado: fundo por linha e sintaxe sobre o código."""
+
     def __init__(self, document) -> None:
         super().__init__(document)
         self._default_lang: Optional[str] = None
@@ -24,10 +26,12 @@ class DiffHighlighter(QSyntaxHighlighter):
         self.refresh_palette()
 
     def set_default_language(self, lang: Optional[str]) -> None:
+        """Define a linguagem usada quando o diff não indica o arquivo."""
         self._default_lang = lang
         self.rehighlight()
 
     def _lang_id(self, lang: Optional[str]) -> int:
+        """Devolve o identificador de bloco da linguagem, criando-o se preciso."""
         if not lang:
             return 0
         if lang not in self._lang_ids:
@@ -37,6 +41,7 @@ class DiffHighlighter(QSyntaxHighlighter):
         return self._lang_ids[lang]
 
     def refresh_palette(self) -> None:
+        """Recria os formatos a partir das cores atuais (útil ao trocar de tema)."""
         c = diff_colors()
         self._add = self._fmt(c.add_fg, c.add_bg)
         self._del = self._fmt(c.del_fg, c.del_bg)
@@ -49,6 +54,7 @@ class DiffHighlighter(QSyntaxHighlighter):
 
     @staticmethod
     def _fmt(fg: QColor, bg: QColor | None = None, bold: bool = False) -> QTextCharFormat:
+        """Monta um formato com cor de frente e, opcionalmente, fundo e negrito."""
         f = QTextCharFormat()
         f.setForeground(fg)
         if bg is not None:

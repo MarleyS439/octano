@@ -103,6 +103,8 @@ def tray_icon() -> QIcon:
 
 @dataclass
 class DiffColors:
+    """Paleta de cores usada na renderização de diffs."""
+
     add_bg: QColor
     add_fg: QColor
     del_bg: QColor
@@ -118,6 +120,7 @@ class DiffColors:
 
 
 def is_dark() -> bool:
+    """Indica se a paleta atual do sistema é escura."""
     app = QApplication.instance()
     if app is None:
         return False
@@ -126,6 +129,7 @@ def is_dark() -> bool:
 
 
 def diff_colors() -> DiffColors:
+    """Monta a paleta de diff conforme o tema claro ou escuro."""
     app = QApplication.instance()
     pal = app.palette() if app else QPalette()
     text = pal.color(QPalette.ColorRole.Text)
@@ -152,6 +156,7 @@ def diff_colors() -> DiffColors:
 
 
 def status_color(kind: str) -> QColor:
+    """Devolve a cor de um estado (``ok``, ``error``, ``warn``, ``muted``, ``accent``)."""
     dark = is_dark()
     table = {
         "ok": QColor(110, 200, 120) if dark else QColor(30, 140, 50),
@@ -175,6 +180,7 @@ def icon(*names: str) -> QIcon:
 
 
 def mono_font(size: int = 10) -> QFont:
+    """Devolve a fonte monoespaçada do sistema no tamanho pedido."""
     font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
     font.setPointSize(size)
     font.setStyleHint(QFont.StyleHint.Monospace)

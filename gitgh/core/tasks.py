@@ -13,6 +13,8 @@ from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
 
 
 class _TaskSignals(QObject):
+    """Sinais emitidos pela tarefa ao terminar ou falhar."""
+
     finished = Signal(object)
     failed = Signal(str, object)  # mensagem amigável, exceção
 

@@ -29,6 +29,8 @@ from .theme import icon, mono_font, status_color
 
 
 class ConflictDialog(QDialog):
+    """Diálogo guiado para resolver conflitos de merge, bloco a bloco ou por arquivo."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -176,6 +178,7 @@ class ConflictDialog(QDialog):
 
     # ------------------------------------------------------------- arquivos
     def _reload_files(self) -> None:
+        """Consulta o status do repositório e lista os arquivos em conflito."""
         if not self.state.has_repo:
             return
         git = self.state.git
@@ -210,6 +213,7 @@ class ConflictDialog(QDialog):
 
     @staticmethod
     def _path_of(item: QListWidgetItem) -> str:
+        """Extrai o caminho do item, sem o marcador de aviso."""
         return item.text().replace("⚠  ", "", 1)
 
     def _on_file(self, cur: QListWidgetItem, _prev=None) -> None:
@@ -222,6 +226,7 @@ class ConflictDialog(QDialog):
                        on_done=self._load_content, busy_msg=t("Lendo arquivo…"))
 
     def _load_content(self, content: str) -> None:
+        """Interpreta os conflitos do arquivo, zera as escolhas e monta os blocos."""
         self._segments = parse_conflicts(content)
         n = sum(1 for s in self._segments if isinstance(s, ConflictSegment))
         self._choices = [None] * n
@@ -242,6 +247,7 @@ class ConflictDialog(QDialog):
         self._blocks = []
 
     def _build_blocks(self) -> None:
+        """Cria um grupo de painéis e botões para cada conflito do arquivo."""
         self._clear_blocks()
         ci = 0
         for seg in self._segments:
@@ -314,6 +320,7 @@ class ConflictDialog(QDialog):
             self._blocks_layout.insertWidget(0, lbl)
 
     def _pane_edit(self, text: str) -> QPlainTextEdit:
+        """Cria um painel somente leitura com altura ajustada ao conteúdo."""
         edit = QPlainTextEdit()
         edit.setReadOnly(True)
         edit.setFont(mono_font())
@@ -395,6 +402,7 @@ class ConflictDialog(QDialog):
             blk["state"].setStyleSheet(f"color: {status_color('warn').name()}; font-weight: bold;")
 
     def _set_choice(self, idx: int, value: str, advance: bool = True) -> None:
+        """Aplica a escolha do bloco e, por padrão, avança ao próximo pendente."""
         if idx >= len(self._choices):
             return
         self._choices[idx] = value
@@ -424,6 +432,7 @@ class ConflictDialog(QDialog):
 
     # ------------------------------------------------------------ navegação
     def _next_pending(self, after: int) -> Optional[int]:
+        """Devolve o próximo bloco sem escolha, em ciclo, ou None."""
         n = len(self._choices)
         for off in range(1, n + 1):
             i = (after + off) % n
@@ -473,6 +482,7 @@ class ConflictDialog(QDialog):
                 e.setVerticalScrollBarPolicy(pol)
 
     def _apply_focus_visibility(self) -> None:
+        """No modo foco, deixa visível só o bloco atual; fora dele, mostra todos."""
         n = self._blocks_layout.count()          # inclui o stretch final
         for i, blk in enumerate(self._blocks):
             blk["box"].setVisible((not self._focus_mode) or (i == self._focus))
@@ -485,6 +495,7 @@ class ConflictDialog(QDialog):
                 self._blocks_layout.setStretch(i, 1 if i == n - 1 else 0)
 
     def _update_progress(self) -> None:
+        """Atualiza o contador de resolvidos e o estado dos botões de navegação."""
         total = len(self._choices)
         done = sum(1 for c in self._choices if c is not None)
         pend = total - done
@@ -506,6 +517,7 @@ class ConflictDialog(QDialog):
 
     # --------------------------------------------------------------- salvar
     def _save(self) -> None:
+        """Grava a resolução, prepara o arquivo e recarrega a lista de conflitos."""
         if not self._current_path:
             return
         content = self.result.toPlainText()

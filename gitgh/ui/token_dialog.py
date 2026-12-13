@@ -14,6 +14,8 @@ from ..core.state import AppState
 
 
 class TokenDialog(QDialog):
+    """Pede o token do GitHub e o entrega ao ``gh`` pela entrada padrão."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -93,6 +95,7 @@ class TokenDialog(QDialog):
         v.addLayout(btns)
 
     def _reload_status(self) -> None:
+        """Consulta e exibe o status de autenticação do ``gh``."""
         if not self.state.gh.installed():
             return
         gh = self.state.gh
@@ -102,6 +105,7 @@ class TokenDialog(QDialog):
                        on_error=lambda m, e: self.status.setPlainText(m))
 
     def _login(self) -> None:
+        """Autentica com o token e, se marcado, configura o git como helper."""
         token = self.token.text().strip()
         host = self.host.text().strip() or "github.com"
         if not token:
@@ -127,6 +131,7 @@ class TokenDialog(QDialog):
         self.state.run(work, on_done=done, on_error=err, busy_msg=t("Autenticando no GitHub…"))
 
     def _logout(self) -> None:
+        """Encerra a sessão do ``gh`` no host indicado, após confirmação."""
         host = self.host.text().strip() or "github.com"
         ret = QMessageBox.question(
             self, t("Logout"), f"{t('Encerrar a sessão do gh em')} {host}?",

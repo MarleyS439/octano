@@ -32,14 +32,17 @@ def _redact(text: str) -> str:
 
 
 def _data_home() -> str:
+    """Devolve o diretório de dados do usuário (``XDG_DATA_HOME``)."""
     return os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 
 
 def _config_home() -> str:
+    """Devolve o diretório de configuração do usuário (``XDG_CONFIG_HOME``)."""
     return os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
 
 
 def _data_dir() -> str:
+    """Devolve (e cria) o diretório de dados do Octano."""
     path = os.path.join(_data_home(), "octano")
     os.makedirs(path, exist_ok=True)
     return path
@@ -51,8 +54,7 @@ _LEGACY_SETTINGS = ("gitgh/gitgh-manager.conf",)
 
 
 def migrate_legacy() -> list[str]:
-    """Migra dados e configurações do nome antigo (``gitgh-manager``) para
-    ``octano``.
+    """Migra dados e configurações do nome antigo (``gitgh-manager``).
 
     Copia (mantendo o original como backup) apenas quando o destino ainda não
     tem conteúdo; é idempotente, então rodar de novo não faz nada. Deve ser
@@ -124,11 +126,13 @@ class SessionLog(QObject):
             self._fh = None
 
     def _write_header(self) -> None:
+        """Grava o cabeçalho de início de sessão no arquivo."""
         if self._fh:
             self._fh.write(f"# Sessão iniciada em {datetime.now():%Y-%m-%d %H:%M:%S}\n")
             self._fh.flush()
 
     def record(self, result: CommandResult) -> None:
+        """Registra o resultado, emite o sinal e espelha no arquivo."""
         self.entries.append(result)
         self.entry_added.emit(result)
         if self._fh:
@@ -146,9 +150,11 @@ class SessionLog(QObject):
                 pass
 
     def clear(self) -> None:
+        """Esvazia a lista de entradas em memória."""
         self.entries.clear()
 
     def export(self, path: str) -> None:
+        """Exporta as entradas em memória para ``path``."""
         with open(path, "w", encoding="utf-8") as fh:
             for r in self.entries:
                 ts = r.started_at.strftime("%Y-%m-%d %H:%M:%S")
@@ -159,6 +165,7 @@ class SessionLog(QObject):
                 fh.write("\n")
 
     def close(self) -> None:
+        """Fecha o arquivo de log, se estiver aberto."""
         if self._fh:
             try:
                 self._fh.write(f"\n# Sessão encerrada em {datetime.now():%Y-%m-%d %H:%M:%S}\n")
@@ -180,6 +187,7 @@ class ProjectStore(QObject):
         self._load()
 
     def _load(self) -> None:
+        """Carrega ``projects.json``, ignorando conteúdo inválido."""
         try:
             with open(self.path, "r", encoding="utf-8") as fh:
                 data = json.load(fh)
@@ -189,6 +197,7 @@ class ProjectStore(QObject):
             self.projects = []
 
     def _save(self) -> None:
+        """Grava ``projects.json`` de forma atômica e emite ``changed``."""
         try:
             tmp = self.path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
@@ -199,6 +208,7 @@ class ProjectStore(QObject):
         self.changed.emit()
 
     def record_open(self, path: str) -> None:
+        """Atualiza a data, o contador de uso e a ordem dos recentes."""
         path = os.path.abspath(path)
         now = datetime.now().isoformat(timespec="seconds")
         for p in self.projects:
@@ -218,11 +228,13 @@ class ProjectStore(QObject):
         self._save()
 
     def remove(self, path: str) -> None:
+        """Remove um caminho da lista de recentes."""
         path = os.path.abspath(path)
         self.projects = [p for p in self.projects if p.get("path") != path]
         self._save()
 
     def recent(self, limit: int = 20) -> list[dict]:
+        """Devolve até ``limit`` repositórios recentes."""
         return self.projects[:limit]
 
     def set_watch(self, path: str, on: bool) -> None:
@@ -235,8 +247,10 @@ class ProjectStore(QObject):
                 return
 
     def is_watched(self, path: str) -> bool:
+        """Indica se o repositório está marcado para sync."""
         path = os.path.abspath(path)
         return any(p.get("path") == path and p.get("watch") for p in self.projects)
 
     def watched(self) -> list[dict]:
+        """Devolve os projetos marcados para sync."""
         return [p for p in self.projects if p.get("watch")]

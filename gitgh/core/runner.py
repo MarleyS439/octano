@@ -32,14 +32,17 @@ class CommandResult:
 
     @property
     def ok(self) -> bool:
+        """Indica sucesso: código 0, sem timeout e sem erro de ambiente."""
         return self.returncode == 0 and not self.timed_out and self.error is None
 
     @property
     def display(self) -> str:
+        """Linha de comando com os argumentos escapados para o shell."""
         return " ".join(shlex.quote(a) for a in self.args)
 
     @property
     def output(self) -> str:
+        """Saída combinada de ``stdout`` e ``stderr``."""
         parts: list[str] = []
         if self.stdout:
             parts.append(self.stdout.rstrip("\n"))

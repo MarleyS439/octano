@@ -56,6 +56,8 @@ def unified_line_meta(text: str) -> list[tuple[Optional[int], Optional[int]]]:
 
 
 class _Gutter(QWidget):
+    """Faixa lateral que desenha os números de linha antiga e nova."""
+
     def __init__(self, editor: "DiffCodeEdit") -> None:
         super().__init__(editor)
         self._editor = editor
@@ -68,6 +70,8 @@ class _Gutter(QWidget):
 
 
 class DiffCodeEdit(QPlainTextEdit):
+    """Editor somente-leitura de diff com medianiz de duas colunas de números."""
+
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self._meta: list[tuple[Optional[int], Optional[int]]] = []
@@ -81,18 +85,21 @@ class DiffCodeEdit(QPlainTextEdit):
         self._update_margin()
 
     def set_line_meta(self, meta: list[tuple[Optional[int], Optional[int]]]) -> None:
+        """Define os números de linha antigo e novo de cada bloco do diff."""
         self._meta = meta
         self._update_margin()
         self._gutter.update()
 
     # ------------------------------------------------------------- medianiz
     def _digits(self) -> int:
+        """Maior quantidade de dígitos entre os números exibidos."""
         mx = 1
         for old, new in self._meta:
             mx = max(mx, old or 0, new or 0)
         return max(2, len(str(mx)))
 
     def gutter_width(self) -> int:
+        """Largura necessária para as duas colunas de números."""
         digits = self._digits()
         char = self.fontMetrics().horizontalAdvance("9")
         return 12 + 2 * (digits * char) + 10
@@ -101,6 +108,7 @@ class DiffCodeEdit(QPlainTextEdit):
         self.setViewportMargins(self.gutter_width(), 0, 0, 0)
 
     def _on_update_request(self, rect: QRect, dy: int) -> None:
+        """Reposiciona a medianiz quando o texto rola ou é redesenhado."""
         if dy:
             self._gutter.scroll(0, dy)
         else:
@@ -114,6 +122,7 @@ class DiffCodeEdit(QPlainTextEdit):
         self._gutter.setGeometry(QRect(cr.left(), cr.top(), self.gutter_width(), cr.height()))
 
     def paint_gutter(self, event) -> None:
+        """Desenha os números antigo e novo de cada linha visível na medianiz."""
         colors = diff_colors()
         painter = QPainter(self._gutter)
         painter.fillRect(event.rect(), colors.gutter_bg)

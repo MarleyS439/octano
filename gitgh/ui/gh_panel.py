@@ -40,12 +40,14 @@ class _RunSortItem(QTableWidgetItem):
 
 
 def _login(obj) -> str:
+    """Extrai o login de um autor, aceitando dicionário ou texto."""
     if isinstance(obj, dict):
         return obj.get("login") or obj.get("name") or ""
     return str(obj or "")
 
 
 def _labels(items) -> str:
+    """Junta os nomes dos rótulos em uma string separada por vírgulas."""
     if not items:
         return ""
     return ", ".join(i.get("name", "") for i in items if isinstance(i, dict))
@@ -64,6 +66,8 @@ def _ordered_unique(names, first: str = "") -> list[str]:
 
 
 class _CreatePrDialog(QDialog):
+    """Formulário para abrir um pull request novo."""
+
     def __init__(self, default_base: str, default_head: str,
                  bases=None, heads=None, parent=None) -> None:
         super().__init__(parent)
@@ -96,6 +100,7 @@ class _CreatePrDialog(QDialog):
         form.addRow(buttons)
 
     def values(self) -> dict:
+        """Devolve os campos preenchidos no formulário."""
         return {
             "title": self.title.text().strip(),
             "body": self.body.toPlainText().strip(),
@@ -106,6 +111,8 @@ class _CreatePrDialog(QDialog):
 
 
 class _CreateIssueDialog(QDialog):
+    """Formulário para abrir uma issue nova."""
+
     def __init__(self, parent=None) -> None:
         super().__init__(parent)
         self.setWindowTitle("Nova Issue")
@@ -126,6 +133,7 @@ class _CreateIssueDialog(QDialog):
         form.addRow(buttons)
 
     def values(self) -> dict:
+        """Devolve os campos preenchidos no formulário."""
         return {
             "title": self.title.text().strip(),
             "body": self.body.toPlainText().strip(),
@@ -134,6 +142,8 @@ class _CreateIssueDialog(QDialog):
 
 
 class GhPanel(QWidget):
+    """Aba GitHub com pull requests, issues, execuções de workflow e repositório."""
+
     # Pede à janela principal para abrir a aba Histórico (após mesclar um PR).
     open_history = Signal()
     # Totais para badges nas abas: (PRs abertos, issues abertas, execuções ativas).
@@ -350,6 +360,7 @@ class GhPanel(QWidget):
     # ------------------------------------------------------------ utilitário
     @staticmethod
     def _init_table(table: QTableWidget, stretch_col: int, widths) -> None:
+        """Configura a tabela como somente leitura, redimensionável e ordenável."""
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -361,6 +372,7 @@ class GhPanel(QWidget):
         table.setSortingEnabled(True)
 
     def reload(self) -> None:
+        """Recarrega PRs, issues, execuções e dados do repositório."""
         if not self.state.has_repo:
             return
         if not self.state.gh.installed():
@@ -373,6 +385,7 @@ class GhPanel(QWidget):
         self._load_repo()
 
     def _show_unavailable(self, msg: str) -> None:
+        """Mostra a mesma mensagem em todas as áreas de detalhe."""
         self.pr_detail.setPlainText(msg)
         self.issue_detail.setPlainText(msg)
         self.run_detail.setPlainText(msg)
@@ -445,6 +458,7 @@ class GhPanel(QWidget):
 
     @staticmethod
     def _rollup(rollup) -> str:
+        """Resume o statusCheckRollup em contagens por conclusão ou estado."""
         if not rollup:
             return "—"
         counts: dict[str, int] = {}
@@ -487,7 +501,7 @@ class GhPanel(QWidget):
             on_done=lambda _r: self._after_pr_merge(num, base, method, delete))
 
     def _after_pr_merge(self, num, base: str, method: str, delete: bool) -> None:
-        """Dá um retorno claro do merge e oferece acompanhar no histórico."""
+        """Mostra o resultado do merge e oferece atualizar a base e ver o Histórico."""
         info = (f"PR #{num} mesclado em '{base}' (método: {method})."
                 if base else f"PR #{num} mesclado (método: {method}).")
         if delete:
@@ -535,7 +549,7 @@ class GhPanel(QWidget):
                                 success_msg=f"PR #{num} fechado.", busy_msg="Fechando PR…")
 
     def _open(self, url: Optional[str]) -> None:
-        """Abre uma URL no navegador; avisa se não for possível."""
+        """Abre uma URL no navegador e avisa se não for possível."""
         if not open_url(url or ""):
             self.state.error.emit(
                 "Navegador", "Não foi possível abrir o navegador do sistema.")
@@ -772,6 +786,7 @@ class GhPanel(QWidget):
 
     @staticmethod
     def _is_active(r: dict) -> bool:
+        """Indica se a execução ainda está na fila ou em andamento."""
         return str(r.get("status", "")).lower() in (
             "queued", "in_progress", "waiting", "requested", "pending")
 
@@ -917,6 +932,7 @@ class GhPanel(QWidget):
     # ------------------------------------------------------------ utilitário
     @staticmethod
     def _current_row(table: QTableWidget) -> Optional[dict]:
+        """Devolve o dicionário associado à linha selecionada."""
         items = table.selectedItems()
         if not items:
             return None

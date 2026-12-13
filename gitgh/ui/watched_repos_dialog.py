@@ -22,11 +22,14 @@ _ROLE_PATH = Qt.ItemDataRole.UserRole
 
 
 def _tilde(path: str) -> str:
+    """Troca o prefixo da pasta pessoal por ``~``."""
     home = os.path.expanduser("~")
     return "~" + path[len(home):] if path.startswith(home) else path
 
 
 class WatchedReposDialog(QDialog):
+    """Permite marcar quais repositórios conhecidos o Octano acompanha."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -62,6 +65,7 @@ class WatchedReposDialog(QDialog):
         root.addWidget(buttons)
 
     def _load(self) -> None:
+        """Lista os repositórios conhecidos com o estado de acompanhamento atual."""
         self.list.blockSignals(True)
         self.list.clear()
         projects = self.state.project_store.projects
@@ -85,6 +89,7 @@ class WatchedReposDialog(QDialog):
         self.empty.setVisible(not has)
 
     def _on_item_changed(self, item: QListWidgetItem) -> None:
+        """Grava no ProjectStore a nova marcação da caixa de seleção."""
         path = item.data(_ROLE_PATH)
         if path:
             self.state.project_store.set_watch(

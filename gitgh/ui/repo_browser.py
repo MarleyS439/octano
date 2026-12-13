@@ -20,6 +20,8 @@ _ROLE = Qt.ItemDataRole.UserRole
 
 
 class RepoBrowserDialog(QDialog):
+    """Lista os repositórios da conta, com filtro, abertura na web e clone."""
+
     def __init__(self, state: AppState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.state = state
@@ -84,6 +86,7 @@ class RepoBrowserDialog(QDialog):
 
     # ------------------------------------------------------------- carregar
     def _load(self) -> None:
+        """Carrega a lista de repositórios em segundo plano."""
         if not self.state.gh.installed():
             self.header.setText(t("O GitHub CLI (gh) não está instalado."))
             return
@@ -92,6 +95,7 @@ class RepoBrowserDialog(QDialog):
                        on_done=self._fill, busy_msg=t("Listando repositórios…"))
 
     def _fill(self, repos: list[dict]) -> None:
+        """Preenche a tabela com os repositórios devolvidos pelo ``gh``."""
         self._repos = repos or []
         if not self._repos:
             self.header.setText(t("Nenhum repositório encontrado (verifique a autenticação "
@@ -103,6 +107,7 @@ class RepoBrowserDialog(QDialog):
         self._apply_filter()
 
     def _apply_filter(self) -> None:
+        """Recria as linhas da tabela conforme o texto do filtro."""
         term = self.search.text().strip().lower()
         self.table.setSortingEnabled(False)
         self.table.setRowCount(0)
@@ -133,12 +138,14 @@ class RepoBrowserDialog(QDialog):
 
     # --------------------------------------------------------------- ações
     def _selected(self) -> Optional[dict]:
+        """Devolve o repositório selecionado, ou ``None`` se não houver."""
         items = self.table.selectedItems()
         if not items:
             return None
         return self.table.item(items[0].row(), 0).data(_ROLE)
 
     def _on_select(self) -> None:
+        """Atualiza a descrição e habilita as ações para a seleção atual."""
         r = self._selected()
         self._set_actions_enabled(r is not None)
         self.desc.setText((r.get("description") or t("(sem descrição)")) if r else "")
@@ -153,6 +160,7 @@ class RepoBrowserDialog(QDialog):
             open_url(r.get("url") or "")
 
     def _clone(self) -> None:
+        """Pede a pasta de destino e clona o repositório selecionado."""
         r = self._selected()
         if not r:
             return

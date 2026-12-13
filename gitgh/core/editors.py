@@ -37,6 +37,8 @@ _APP_DIRS = [
 
 @dataclass
 class Editor:
+    """Um editor ou IDE detectado no sistema."""
+
     key: str
     name: str
     icons: list[str]            # nomes de ícone do tema (com fallback)
@@ -102,7 +104,7 @@ _cache: list[Editor] | None = None
 
 
 def _parse_desktop(path: str) -> tuple[list[str], str, str]:
-    """Lê um arquivo .desktop → (argv do Exec sem field codes, Icon, Name)."""
+    """Lê um ``.desktop`` e devolve ``(argv, Icon, Name)`` sem os códigos de campo."""
     cp = configparser.ConfigParser(interpolation=None, strict=False)
     try:
         cp.read(path, encoding="utf-8")
@@ -123,7 +125,7 @@ def _parse_desktop(path: str) -> tuple[list[str], str, str]:
 
 
 def _scan_desktops() -> list[tuple[set[str], str]]:
-    """Índice (conjunto de chaves em minúsculas, valor do Icon) de cada .desktop."""
+    """Indexa cada ``.desktop`` por chaves em minúsculas e valor de ``Icon``."""
     index: list[tuple[set[str], str]] = []
     for d in _APP_DIRS:
         if not os.path.isdir(d):
@@ -151,6 +153,7 @@ def _scan_desktops() -> list[tuple[set[str], str]]:
 
 
 def _resolve_icon_hint(tokens: set[str], index: list[tuple[set[str], str]]) -> str:
+    """Procura no índice de ``.desktop`` o ícone correspondente a ``tokens``."""
     tokens = {tk.lower() for tk in tokens if tk}
     # 1) correspondência exata de chave
     for keys, icon in index:
@@ -207,6 +210,7 @@ def editor_from_path(path_or_cmd: str) -> Editor | None:
 
 
 def _flatpak_apps() -> set[str]:
+    """Devolve os app IDs Flatpak instalados (vazio se o flatpak não existe)."""
     if not shutil.which("flatpak"):
         return set()
     try:
@@ -249,7 +253,7 @@ def detect_editors(refresh: bool = False) -> list[Editor]:
 
 
 def open_in_editor(editor: Editor, path: str) -> bool:
-    """Abre ``path`` (diretório do repositório) no ``editor``. Retorna sucesso."""
+    """Abre ``path`` no ``editor`` e devolve se o processo iniciou."""
     if not editor.argv:
         return False
     program = editor.argv[0]
