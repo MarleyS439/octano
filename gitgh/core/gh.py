@@ -14,24 +14,45 @@ from .runner import CommandResult, CommandRunner
 
 
 class Gh:
-    """Atalhos de alto nível para o ``gh``, tolerantes a falhas de leitura."""
+    """
+    Atalhos de alto nível para o `gh`, tolerantes a falhas de leitura.
+    """
 
     def __init__(self, runner: CommandRunner, cwd: str = "") -> None:
         self.runner = runner
         self.cwd = cwd
 
-    # ------------------------------------------------------------------ util
+    # Util
     def installed(self) -> bool:
-        """Indica se o binário ``gh`` está disponível no PATH."""
+        """
+        Indica se o binário `gh` está disponível no PATH.
+
+        Returns:
+            `True` caso esteja instalado
+            `False` caso não esteja instalado
+        """
         return shutil.which("gh") is not None
 
-    def _run(self, args: Sequence[str], timeout: float = 120.0,
-             check: bool = False) -> CommandResult:
-        """Executa ``gh`` com os argumentos e devolve o resultado."""
+    def _run(self, args: Sequence[str], timeout: float = 120.0, check: bool = False) -> CommandResult:
+        """
+        Executa `gh` com os argumentos e devolve o resultado.
+
+        Args:
+            `args` Sequência de argumentos
+            `timeout` Tempo limite de execução
+            `check` Se o comando retornou `True` ou `False`
+
+        Returns:
+            `CommandResult`
+
+        """
         return self.runner.run(["gh", *args], cwd=self.cwd, timeout=timeout, check=check)
 
     def _json(self, args: Sequence[str]) -> Any:
-        """Executa ``gh`` e interpreta o ``stdout`` como JSON."""
+        """
+        Executa `gh` e interpreta o `stdout` como JSON.
+
+        """
         res = self._run(args)
         if not res.ok:
             raise RuntimeError(res.stderr.strip() or res.error or "falha no gh")
@@ -40,7 +61,7 @@ class Gh:
         except json.JSONDecodeError as exc:
             raise RuntimeError(f"resposta JSON inválida do gh: {exc}") from exc
 
-    # ---------------------------------------------------------------- estado
+    # State
     def version(self) -> str:
         """Devolve a versão do ``gh`` ou ``indisponível``."""
         res = self._run(["--version"])
@@ -78,7 +99,7 @@ class Gh:
         return self.runner.run(["gh", "repo", "clone", name_with_owner, dest],
                                cwd=None, timeout=600, check=True)
 
-    # ----------------------------------------------------------- pull requests
+    # Pull Requests
     PR_FIELDS = ("number,title,author,headRefName,baseRefName,state,isDraft,"
                  "url,updatedAt,mergeable,reviewDecision,labels")
 
@@ -141,7 +162,8 @@ class Gh:
         """Marca o pull request como pronto para revisão."""
         return self._run(["pr", "ready", str(number)], check=True)
 
-    # ----------------------------------------------------------------- issues
+
+    # Issues
     ISSUE_FIELDS = "number,title,author,state,url,updatedAt,labels,assignees,comments"
 
     def issue_list(self, state: str = "open", limit: int = 50) -> list[dict]:
