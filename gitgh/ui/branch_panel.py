@@ -228,6 +228,8 @@ class BranchPanel(QWidget):
             self._act(menu, f"Rebase de {self._current_branch} sobre esta",
                       lambda: self._rebase(b.name))
         self._act(menu, "Nova branch a partir desta…", lambda: self._branch_from_ref(b.name))
+        if not self._is_default_branch(b.name):
+            self._act(menu, "Abrir PR…", lambda: self._open_pr_for_branch(b.name))
         menu.addSeparator()
         self._act(menu, "Renomear…", lambda: self._rename(b.name))
         self._act(menu, "Ver o que será enviado…", lambda: self._show_outgoing(b))
@@ -247,6 +249,9 @@ class BranchPanel(QWidget):
         self._act(menu, f"Mesclar em {self._current_branch}", lambda: self._merge(b.name))
         self._act(menu, "Nova branch local a partir desta…",
                   lambda: self._branch_from_ref(b.name))
+        remote_name = b.name.split("/", 1)[1] if "/" in b.name else b.name
+        if not self._is_default_branch(remote_name):
+            self._act(menu, "Abrir PR…", lambda: self._open_pr_for_branch(remote_name))
         menu.addSeparator()
         self._act(menu, "Copiar nome", lambda: self._copy_name(b.name))
         menu.addSeparator()
@@ -278,6 +283,32 @@ class BranchPanel(QWidget):
         a = QAction(text, menu)
         a.triggered.connect(lambda: slot())
         menu.addAction(a)
+
+    def _is_default_branch(self, branch: str) -> bool:
+        """Indica se a branch é a padrão do GitHub ou uma base convencional."""
+        if not branch:
+            return False
+        repo = self.state.gh.repo_view()
+        default_ref = repo.get("defaultBranchRef") if isinstance(repo, dict) else None
+        default = default_ref.get("name") if isinstance(default_ref, dict) else ""
+        if default:
+            return branch == default
+        return branch in {"main", "master", "develop", "trunk", "stable"}
+
+    def _open_pr_for_branch(self, branch: str) -> None:
+        """Abre o painel GitHub já preparado para criar um PR desta branch."""
+        if not self.state.gh.installed():
+            QMessageBox.information(
+                self, "Novo PR",
+                "O GitHub CLI (gh) não foi encontrado no PATH. Instale-o e autentique-se.")
+            return
+
+        window = self.window()
+        tabs = getattr(window, "tabs", None)
+        gh_panel = getattr(window, "gh_panel", None)
+        if tabs is not None and gh_panel is not None:
+            tabs.setCurrentWidget(gh_panel)
+            gh_panel.start_create_pr(head=branch)
 
     # --------------------------------------------------------- implementações
     def _checkout(self, ref: str) -> None:

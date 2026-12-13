@@ -609,7 +609,7 @@ class GhPanel(QWidget):
         if pr:
             self._open(pr.get("url"))
 
-    def _create_pr(self) -> None:
+    def _create_pr(self, head: str = "") -> None:
         if not self.state.has_repo:
             QMessageBox.information(self, "Novo PR", "Abra um repositório primeiro.")
             return
@@ -624,17 +624,22 @@ class GhPanel(QWidget):
 
         def prep():
             branch = git.current_branch_name()
-            default = git.config_get("init.defaultBranch") or "main"
+            repo = gh.repo_view()
+            default_ref = repo.get("defaultBranchRef") if isinstance(repo, dict) else None
+            default = (default_ref.get("name") if isinstance(default_ref, dict) else "")
+            if not default:
+                default = git.config_get("init.defaultBranch") or "master"
             local, remote = git.branches()
             heads = [b.name for b in local]
             bases = [b.name for b in local]
             for b in remote:
                 bases.append(b.name.split("/", 1)[1] if "/" in b.name else b.name)
+            bases = list(dict.fromkeys(bases))
             return branch, default, heads, bases
 
         def ask(data):
             branch, default, heads, bases = data
-            default_head = branch or (heads[0] if heads else "")
+            default_head = head or branch or (heads[0] if heads else "")
             if not default_head:
                 QMessageBox.information(
                     self, "Novo PR",
@@ -767,10 +772,10 @@ class GhPanel(QWidget):
         self.tabs.setCurrentIndex(2)
         self._load_runs()
 
-    def start_create_pr(self) -> None:
-        """Vai para a sub-aba Pull Requests e inicia a criação de um PR."""
+    def start_create_pr(self, head: str = "") -> None:
+        """Vai para Pull Requests e inicia a criação, opcionalmente com head fixa."""
         self.tabs.setCurrentIndex(0)
-        self._create_pr()
+        self._create_pr(head=head)
 
     def open_pr_for(self, branch: str) -> Optional[dict]:
         """PR aberto cuja head é ``branch`` (dos PRs carregados), ou None."""
