@@ -18,7 +18,7 @@ from PySide6.QtGui import (
     QColor, QDesktopServices, QFont, QKeyEvent, QTextCharFormat, QTextCursor,
 )
 from PySide6.QtWidgets import (
-    QCompleter, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
+    QComboBox, QCompleter, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit, QPushButton,
     QTextEdit, QVBoxLayout, QWidget,
 )
 
@@ -433,11 +433,87 @@ class TerminalPanel(QWidget):
         self.input.setCompleter(completer)
         in_row.addWidget(self.prompt_lbl)
         in_row.addWidget(self.input, 1)
+
+        self.shell_combo = QComboBox()
+        self.shell_combo.setMinimumContentsLength(10)
+        self.shell_combo.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        self.shell_combo.setToolTip("Trocar o shell interativo")
+        self._populate_shells()
+        self.shell_combo.currentIndexChanged.connect(self._on_shell_selected)
+        in_row.addWidget(self.shell_combo)
         root.addLayout(in_row)
 
         if not _PTY_OK:
             self.output.setPlainText("PTY indisponível nesta plataforma; shell desabilitado.")
             self.input.setEnabled(False)
+            self.shell_combo.setEnabled(False)
+
+    def _discover_shells(self) -> list[str]:
+        """Lista shells instalados, começando pelo shell atual do usuário."""
+        candidates: list[str] = []
+
+        try:
+            with open("/etc/shells", "r", encoding="utf-8") as file:
+                for line in file:
+                    shell = line.strip()
+                    if shell and not shell.startswith("#") and os.path.isfile(shell):
+                        candidates.append(shell)
+        except OSError:
+            pass
+
+        for name in ("bash", "zsh", "fish", "dash", "ksh", "tcsh", "csh"):
+            shell = shutil.which(name)
+            if shell and shell not in candidates:
+                candidates.append(shell)
+
+        current = os.environ.get("SHELL")
+        if current and os.path.isfile(current) and current not in candidates:
+            candidates.insert(0, current)
+        elif current in candidates:
+            candidates.remove(current)
+            candidates.insert(0, current)
+
+        return candidates
+
+    def _populate_shells(self) -> None:
+        """Preenche o seletor sem disparar reinício durante a inicialização."""
+        from PySide6.QtCore import QSettings
+
+        shells = self._discover_shells()
+        if not shells:
+            shells = [shutil.which("bash") or "/bin/sh"]
+
+        settings = QSettings("Octano", "Octano")
+        saved = settings.value("terminal/shell", "")
+        current = saved if saved in shells else (os.environ.get("SHELL") or "")
+
+        self.shell_combo.blockSignals(True)
+        self.shell_combo.clear()
+        for shell in shells:
+            self.shell_combo.addItem(os.path.basename(shell), shell)
+        if current in shells:
+            self.shell_combo.setCurrentIndex(shells.index(current))
+        self.shell_combo.blockSignals(False)
+
+    def _on_shell_selected(self, index: int) -> None:
+        """Persiste o shell escolhido e reinicia o PTY imediatamente."""
+        if index < 0:
+            return
+        from PySide6.QtCore import QSettings
+
+        shell = self.shell_combo.itemData(index)
+        if not shell:
+            return
+        QSettings("Octano", "Octano").setValue("terminal/shell", shell)
+        self.start_shell()
+
+    def _selected_shell(self) -> str:
+        """Devolve o shell escolhido no combo ou o fallback do ambiente/sistema."""
+        index = self.shell_combo.currentIndex()
+        selected = self.shell_combo.itemData(index) if index >= 0 else None
+        if selected:
+            return str(selected)
+        return os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
 
     def _context_menu(self, pos) -> None:
         from PySide6.QtGui import QAction
@@ -472,7 +548,7 @@ class TerminalPanel(QWidget):
         self._terminate()
         self._screen = AnsiScreen()
         cwd = self.state.repo_root or os.getcwd()
-        shell = os.environ.get("SHELL") or shutil.which("bash") or "/bin/sh"
+        shell = self._selected_shell()
         try:
             master, slave = pty.openpty()
             rows, cols = self._winsize_values()

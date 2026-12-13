@@ -47,14 +47,20 @@ def _login(obj) -> str:
 
 
 def _labels(items) -> str:
-    """Junta os nomes dos rótulos em uma string separada por vírgulas."""
+    """
+    Junta os nomes dos rótulos em uma string separada por vírgulas.
+
+    Args:
+        items: Lista de
+    """
     if not items:
         return ""
     return ", ".join(i.get("name", "") for i in items if isinstance(i, dict))
 
-
 def _ordered_unique(names, first: str = "") -> list[str]:
-    """Lista única preservando a ordem, com ``first`` à frente se informado."""
+    """
+    Lista única preservando a ordem, com ``first`` à frente se informado.
+    """
     seen: set[str] = set()
     out: list[str] = []
     for n in ([first] if first else []) + list(names):
@@ -66,15 +72,20 @@ def _ordered_unique(names, first: str = "") -> list[str]:
 
 
 class _CreatePrDialog(QDialog):
-    """Formulário para abrir um pull request novo."""
+    """
+    Formulário para abrir um pull request novo.
+    """
 
-    def __init__(self, default_base: str, default_head: str,
-                 bases=None, heads=None, parent=None) -> None:
+    def __init__(self, default_base: str, default_head: str, bases=None, heads=None, parent=None) -> None:
         super().__init__(parent)
+
         self.setWindowTitle("Novo Pull Request")
         self.setMinimumWidth(520)
+
         form = QFormLayout(self)
+
         self.title = QLineEdit()
+
         # Base e Head são combos (editáveis) com as branches disponíveis.
         self.base = QComboBox()
         self.base.setEditable(True)
@@ -88,15 +99,17 @@ class _CreatePrDialog(QDialog):
         self.body.setMinimumHeight(140)
         self.draft = QComboBox()
         self.draft.addItems(["Normal", "Rascunho (draft)"])
+
         form.addRow("Título:", self.title)
         form.addRow("Base (destino):", self.base)
         form.addRow("Head (origem):", self.head)
         form.addRow("Tipo:", self.draft)
         form.addRow("Descrição:", self.body)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                   | QDialogButtonBox.StandardButton.Cancel)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+
         form.addRow(buttons)
 
     def values(self) -> dict:
@@ -114,22 +127,29 @@ class _CreateIssueDialog(QDialog):
     """Formulário para abrir uma issue nova."""
 
     def __init__(self, parent=None) -> None:
+
         super().__init__(parent)
+
         self.setWindowTitle("Nova Issue")
         self.setMinimumWidth(520)
+
         form = QFormLayout(self)
+        comboBox = QComboBox()
+
         self.title = QLineEdit()
         self.labels = QLineEdit()
         self.labels.setPlaceholderText("rótulos separados por vírgula (opcional)")
         self.body = QPlainTextEdit()
         self.body.setMinimumHeight(140)
+
         form.addRow("Título:", self.title)
         form.addRow("Rótulos:", self.labels)
         form.addRow("Descrição:", self.body)
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok
-                                   | QDialogButtonBox.StandardButton.Cancel)
+
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+
         form.addRow(buttons)
 
     def values(self) -> dict:
@@ -157,16 +177,46 @@ class GhPanel(QWidget):
         self._n_run = 0
         self._open_pr_heads: dict = {}
         self._run_sorted_by_user = False
+        self._repo_generation = 0
         self._build()
-        self.state.repo_opened.connect(lambda _p: self.reload())
+        self.state.repo_opened.connect(self._on_repo_opened)
         self.state.refresh_requested.connect(self.reload)
-        self.state.repo_closed.connect(self._reset_counts)
+        self.state.repo_closed.connect(self._on_repo_closed)
 
     def _set_subtab_badge(self, index: int, base: str, count: int) -> None:
         set_tab_badge(self.tabs, index, t(base), count)
 
     def _emit_counts(self) -> None:
         self.counts_changed.emit(self._n_pr, self._n_issue, self._n_run)
+
+    def _on_repo_opened(self, _path: str) -> None:
+        """Descarta detalhes antigos e recarrega os dados do novo repositório."""
+        self._repo_generation += 1
+        self._clear_repo_details()
+        self.reload()
+
+    def _on_repo_closed(self) -> None:
+        """Limpa todos os dados derivados do repositório que foi fechado."""
+        self._repo_generation += 1
+        self._clear_repo_details()
+        self._reset_counts()
+
+    def _clear_repo_details(self) -> None:
+        """Limpa tabelas e caixas de detalhe para não mostrar dados antigos."""
+        for table in (self.pr_table, self.issue_table, self.run_table):
+            table.setSortingEnabled(False)
+            table.clearSelection()
+            table.setRowCount(0)
+            table.setSortingEnabled(True)
+        self.pr_detail.clear()
+        self.issue_detail.clear()
+        self.run_detail.clear()
+        self.repo_info.clear()
+        self._open_pr_heads = {}
+        self._n_pr = self._n_issue = self._n_run = 0
+        self._update_pr_buttons()
+        self._update_issue_buttons()
+        self._update_run_buttons()
 
     def _reset_counts(self) -> None:
         self._n_pr = self._n_issue = self._n_run = 0
@@ -559,7 +609,7 @@ class GhPanel(QWidget):
         if pr:
             self._open(pr.get("url"))
 
-    def _create_pr(self) -> None:
+    def _create_pr(self, head: str = "") -> None:
         if not self.state.has_repo:
             QMessageBox.information(self, "Novo PR", "Abra um repositório primeiro.")
             return
@@ -574,17 +624,22 @@ class GhPanel(QWidget):
 
         def prep():
             branch = git.current_branch_name()
-            default = git.config_get("init.defaultBranch") or "main"
+            repo = gh.repo_view()
+            default_ref = repo.get("defaultBranchRef") if isinstance(repo, dict) else None
+            default = (default_ref.get("name") if isinstance(default_ref, dict) else "")
+            if not default:
+                default = git.config_get("init.defaultBranch") or "master"
             local, remote = git.branches()
             heads = [b.name for b in local]
             bases = [b.name for b in local]
             for b in remote:
                 bases.append(b.name.split("/", 1)[1] if "/" in b.name else b.name)
+            bases = list(dict.fromkeys(bases))
             return branch, default, heads, bases
 
         def ask(data):
             branch, default, heads, bases = data
-            default_head = branch or (heads[0] if heads else "")
+            default_head = head or branch or (heads[0] if heads else "")
             if not default_head:
                 QMessageBox.information(
                     self, "Novo PR",
@@ -618,7 +673,11 @@ class GhPanel(QWidget):
             return
         gh = self.state.gh
         state = self.issue_state.currentText()
-        self.state.run(lambda: gh.issue_list(state=state), on_done=self._fill_issues,
+        generation = self._repo_generation
+        def on_done(issues: list) -> None:
+            if generation == self._repo_generation:
+                self._fill_issues(issues)
+        self.state.run(lambda: gh.issue_list(state=state), on_done=on_done,
                        busy_msg="Carregando issues…")
 
     def _fill_issues(self, issues: list) -> None:
@@ -647,10 +706,15 @@ class GhPanel(QWidget):
         self._update_issue_buttons()
         it = self._current_row(self.issue_table)
         if not it:
+            self.issue_detail.clear()
             return
         gh = self.state.gh
         num = it.get("number")
-        self.state.run(lambda: gh.issue_view(num), on_done=self._fill_issue_detail,
+        generation = self._repo_generation
+        def on_done(detail: dict) -> None:
+            if generation == self._repo_generation:
+                self._fill_issue_detail(detail)
+        self.state.run(lambda: gh.issue_view(num), on_done=on_done,
                        busy_msg="Carregando issue…")
 
     def _fill_issue_detail(self, it: dict) -> None:
@@ -708,10 +772,10 @@ class GhPanel(QWidget):
         self.tabs.setCurrentIndex(2)
         self._load_runs()
 
-    def start_create_pr(self) -> None:
-        """Vai para a sub-aba Pull Requests e inicia a criação de um PR."""
+    def start_create_pr(self, head: str = "") -> None:
+        """Vai para Pull Requests e inicia a criação, opcionalmente com head fixa."""
         self.tabs.setCurrentIndex(0)
-        self._create_pr()
+        self._create_pr(head=head)
 
     def open_pr_for(self, branch: str) -> Optional[dict]:
         """PR aberto cuja head é ``branch`` (dos PRs carregados), ou None."""
