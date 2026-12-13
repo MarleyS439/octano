@@ -2,15 +2,16 @@
 from __future__ import annotations
 
 import html
+import urllib.parse
 from datetime import datetime
 from typing import Optional
 
 from PySide6.QtCore import Qt, QUrl, Signal
 from PySide6.QtGui import QBrush, QDesktopServices
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPlainTextEdit,
-    QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QInputDialog, QMessageBox, QPlainTextEdit,
+    QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
     QTextBrowser, QVBoxLayout, QWidget,
 )
 
@@ -126,38 +127,73 @@ class _CreatePrDialog(QDialog):
 class _CreateIssueDialog(QDialog):
     """Formulário para abrir uma issue nova."""
 
-    def __init__(self, parent=None) -> None:
-
+    def __init__(self, labels=None, parent=None) -> None:
         super().__init__(parent)
 
         self.setWindowTitle("Nova Issue")
         self.setMinimumWidth(520)
 
         form = QFormLayout(self)
-        comboBox = QComboBox()
-
         self.title = QLineEdit()
-        self.labels = QLineEdit()
-        self.labels.setPlaceholderText("rótulos separados por vírgula (opcional)")
+
+        label_container = QWidget()
+        label_layout = QVBoxLayout(label_container)
+        label_layout.setContentsMargins(0, 0, 0, 0)
+        label_layout.setSpacing(4)
+        self.label_checks: list[tuple[QCheckBox, str]] = []
+
+        available = labels or []
+        if available:
+            label_scroll = QScrollArea()
+            label_scroll.setWidgetResizable(True)
+            label_scroll.setMaximumHeight(150)
+            label_scroll.setWidget(label_container)
+
+            for label in available:
+                name = str(label.get("name", "")).strip()
+                if not name:
+                    continue
+                color = str(label.get("color", "cfd3d7")).strip("#")
+                if len(color) != 6:
+                    color = "cfd3d7"
+                description = str(label.get("description", "")).strip()
+                checkbox = QCheckBox(name)
+                checkbox.setToolTip(description or name)
+                checkbox.setStyleSheet(
+                    f"QCheckBox::indicator {{ width: 13px; height: 13px; }}"
+                    f"QCheckBox {{ color: #{color}; font-weight: bold; }}"
+                )
+                label_layout.addWidget(checkbox)
+                self.label_checks.append((checkbox, name))
+        else:
+            empty = QLabel("Nenhum rótulo disponível neste repositório.")
+            empty.setWordWrap(True)
+            label_layout.addWidget(empty)
+
+        self.manual_labels = QLineEdit()
+        self.manual_labels.setPlaceholderText("rótulo adicional já existente (opcional)")
         self.body = QPlainTextEdit()
         self.body.setMinimumHeight(140)
 
         form.addRow("Título:", self.title)
-        form.addRow("Rótulos:", self.labels)
+        form.addRow("Rótulos disponíveis:", label_scroll if available else label_container)
+        form.addRow("Rótulo manual:", self.manual_labels)
         form.addRow("Descrição:", self.body)
 
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-
         form.addRow(buttons)
 
     def values(self) -> dict:
         """Devolve os campos preenchidos no formulário."""
+        selected = [name for checkbox, name in self.label_checks if checkbox.isChecked()]
+        manual = [name.strip() for name in self.manual_labels.text().split(",") if name.strip()]
+        labels = list(dict.fromkeys(selected + manual))
         return {
             "title": self.title.text().strip(),
             "body": self.body.toPlainText().strip(),
-            "labels": self.labels.text().strip(),
+            "labels": ", ".join(labels),
         }
 
 
@@ -322,14 +358,17 @@ class GhPanel(QWidget):
         dv.setContentsMargins(0, 0, 0, 0)
         self.issue_detail = QTextBrowser()
         self.issue_detail.setOpenLinks(False)
-        self.issue_detail.anchorClicked.connect(lambda u: self._open(u.toString()))
+        self.issue_detail.anchorClicked.connect(self._issue_link_clicked)
         dv.addWidget(self.issue_detail)
         actions = QHBoxLayout()
         self.issue_close_btn = QPushButton("Fechar/Reabrir")
         self.issue_close_btn.clicked.connect(self._issue_toggle)
+        self.issue_media_btn = QPushButton("Abrir mídia da issue…")
+        self.issue_media_btn.clicked.connect(self._issue_media)
         self.issue_web_btn = QPushButton("Abrir no navegador")
         self.issue_web_btn.clicked.connect(self._issue_web)
         actions.addWidget(self.issue_close_btn)
+        actions.addWidget(self.issue_media_btn)
         actions.addWidget(self.issue_web_btn)
         actions.addStretch(1)
         dv.addLayout(actions)
@@ -403,7 +442,7 @@ class GhPanel(QWidget):
         v.addLayout(bar)
         self.repo_info = QTextBrowser()
         self.repo_info.setOpenLinks(False)
-        self.repo_info.anchorClicked.connect(lambda u: self._open(u.toString()))
+        self.repo_info.anchorClicked.connect(self._repo_link_clicked)
         v.addWidget(self.repo_info, 1)
         return w
 
@@ -598,9 +637,90 @@ class GhPanel(QWidget):
         self.state.run_mutation(lambda: gh.pr_close(num),
                                 success_msg=f"PR #{num} fechado.", busy_msg="Fechando PR…")
 
+    def _repo_link_clicked(self, url) -> None:
+        """Trata links internos de avatar sem executar HTML ou abrir URLs remotas."""
+        raw = url.toString() if hasattr(url, "toString") else str(url)
+        if raw.startswith("octano-avatar://"):
+            login = raw.split("//", 1)[1].strip("/")
+            self._open_avatar(login)
+            return
+        self._open(raw)
+
+    def _open_avatar(self, login: str) -> None:
+        """Baixa e abre uma miniatura de avatar somente após confirmação."""
+        if not login:
+            return
+        confirm = QMessageBox.question(
+            self, "Abrir miniatura",
+            f"Baixar a imagem pública de @{login} para uma pasta temporária privada?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if confirm != QMessageBox.StandardButton.Yes:
+            return
+
+        gh = self.state.gh
+
+        def work():
+            user = gh.user_view(login)
+            avatar_url = user.get("avatar_url", "") if isinstance(user, dict) else ""
+            if not avatar_url:
+                raise RuntimeError("Avatar não disponível.")
+            from ..core.media import download
+            path, kind, mime = download(avatar_url)
+            return path, kind, mime
+
+        def done(result):
+            path, kind, mime = result
+            from PySide6.QtGui import QImage, QPixmap
+            from PySide6.QtWidgets import QDialog, QLabel
+
+            image = QImage(str(path))
+            if image.isNull():
+                QMessageBox.warning(self, "Avatar inválido", "Não foi possível decodificar a imagem de forma segura.")
+                return
+
+            dialog = QDialog(self)
+            dialog.setWindowTitle(f"Avatar de @{login}")
+            dialog_layout = QVBoxLayout(dialog)
+            label = QLabel(dialog)
+            pixmap = QPixmap.fromImage(image).scaled(
+                48, 48,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+            label.setPixmap(pixmap)
+            label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            dialog_layout.addWidget(label)
+            close_button = QPushButton("Fechar")
+            close_button.clicked.connect(dialog.accept)
+            dialog_layout.addWidget(close_button)
+            dialog.exec()
+
+        def error(message: str, exc: Exception) -> None:
+            QMessageBox.warning(self, "Avatar não disponível", str(exc) or message)
+
+        self.state.run(work, on_done=done, on_error=error,
+                       busy_msg="Baixando miniatura…")
+
+    def _issue_link_clicked(self, url) -> None:
+        """Trata links internos de avatar em detalhes de issue."""
+        raw = url.toString() if hasattr(url, "toString") else str(url)
+        if raw.startswith("octano-avatar://"):
+            login = raw.split("//", 1)[1].strip("/")
+            self._open_avatar(login)
+            return
+        self._open(raw)
+
     def _open(self, url: Optional[str]) -> None:
-        """Abre uma URL no navegador e avisa se não for possível."""
-        if not open_url(url or ""):
+        """Abre apenas URLs HTTP(S) no navegador e avisa se não for possível."""
+        raw = (url or "").strip()
+        parsed = urllib.parse.urlparse(raw)
+        if parsed.scheme not in ("http", "https") or not parsed.hostname:
+            QMessageBox.warning(
+                self, "Link recusado",
+                "Apenas links HTTP/HTTPS são permitidos pelo Octano.")
+            return
+        if not open_url(raw):
             self.state.error.emit(
                 "Navegador", "Não foi possível abrir o navegador do sistema.")
 
@@ -723,9 +843,14 @@ class GhPanel(QWidget):
             return
         c = status_color("accent").name()
         body = html.escape(it.get("body", "") or "").replace("\n", "<br>")
+        author_login = _login(it.get("author"))
+        author_link = (
+            f"<a href='octano-avatar://{html.escape(author_login)}'>[avatar]</a> "
+            if author_login else ""
+        )
         self.issue_detail.setHtml(
             f"<h3 style='color:{c}'>#{it.get('number')} — {html.escape(it.get('title',''))}</h3>"
-            f"<p><b>{_login(it.get('author'))}</b> · estado: {it.get('state','')}"
+            f"<p>{author_link}<b>{html.escape(author_login)}</b> · estado: {it.get('state','')}"
             f" · rótulos: {_labels(it.get('labels'))}"
             f" · <a href='{html.escape(it.get('url',''))}'>abrir</a></p><hr>{body}")
 
@@ -745,20 +870,114 @@ class GhPanel(QWidget):
         if it:
             self._open(it.get("url"))
 
+    def _issue_media(self) -> None:
+        it = self._current_row(self.issue_table)
+        if not it:
+            return
+        gh = self.state.gh
+        num = it.get("number")
+
+        def on_done(detail: dict) -> None:
+            if isinstance(detail, dict):
+                self._open_media_from_text(detail.get("body", "") or "")
+
+        self.state.run(lambda: gh.issue_view(num), on_done=on_done,
+                       busy_msg="Lendo mídia da issue…")
+
+    def _open_media_from_text(self, text: str) -> None:
+        """Confirma e abre links de imagem/vídeo como arquivos temporários seguros."""
+        import re
+        markdown_urls = re.findall(r"!?\[[^\]]*\]\((https?://[^\s)]+)", text or "")
+        html_urls = re.findall(r"(?:src|href)=[\"'](https?://[^\"']+)[\"']", text or "", re.I)
+        raw_urls = re.findall(r"https?://[^\s)<]+", text or "")
+        urls = markdown_urls + html_urls + raw_urls
+        candidates = []
+        for url in urls:
+            url = url.rstrip(".,;:!?)]")
+            lower = url.lower()
+            if any(lower.endswith(ext) for ext in (
+                    ".png", ".jpg", ".jpeg", ".gif", ".webp",
+                    ".mp4", ".webm")):
+                candidates.append(url)
+
+        candidates = list(dict.fromkeys(candidates))
+        if not candidates:
+            QMessageBox.information(
+                self, "Mídia",
+                "Nenhuma imagem ou vídeo seguro foi encontrado nesta issue.")
+            return
+
+        url = candidates[0]
+        if len(candidates) > 1:
+            url, ok = QInputDialog.getItem(
+                self, "Abrir mídia", "Mídia encontrada:", candidates, 0, False)
+            if not ok:
+                return
+
+        confirm = QMessageBox.question(
+            self, "Abrir mídia temporária",
+            "A mídia será baixada para uma pasta privada temporária e aberta "
+            "apenas com um visualizador externo. O arquivo será removido ao fechar "
+            "o Octano. Continuar?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
+        if confirm != QMessageBox.StandardButton.Yes:
+            return
+
+        from ..core.media import UnsafeMediaError, download
+
+        def work():
+            return download(url)
+
+        def done(result):
+            path, kind, mime = result
+            from PySide6.QtGui import QDesktopServices
+            from PySide6.QtCore import QUrl
+            if not QDesktopServices.openUrl(QUrl.fromLocalFile(str(path))):
+                QMessageBox.warning(
+                    self, "Não foi possível abrir",
+                    f"A mídia foi baixada em: {path}")
+
+        def error(message: str, exc: Exception) -> None:
+            if isinstance(exc, UnsafeMediaError):
+                QMessageBox.warning(self, "Mídia recusada", str(exc))
+            else:
+                QMessageBox.warning(self, "Erro ao baixar mídia", message)
+
+        self.state.run(work, on_done=done, on_error=error,
+                       busy_msg="Baixando mídia temporária…")
+
     def _create_issue(self) -> None:
         if not self.state.has_repo or not self.state.gh.installed():
             return
-        dlg = _CreateIssueDialog(self)
-        if dlg.exec() != QDialog.DialogCode.Accepted:
-            return
-        vals = dlg.values()
-        if not vals["title"]:
-            QMessageBox.information(self, "Nova issue", "Informe um título.")
-            return
         gh = self.state.gh
-        self.state.run_mutation(
-            lambda: gh.issue_create(vals["title"], vals["body"], labels=vals["labels"]),
-            success_msg="Issue criada.", busy_msg="Criando issue…")
+
+        def ask(labels: list) -> None:
+            dlg = _CreateIssueDialog(labels=labels, parent=self)
+            if dlg.exec() != QDialog.DialogCode.Accepted:
+                return
+            vals = dlg.values()
+            if not vals["title"]:
+                QMessageBox.information(self, "Nova issue", "Informe um título.")
+                return
+
+            valid_names = {str(label.get("name", "")).strip() for label in labels}
+            selected_names = [name.strip() for name in vals["labels"].split(",") if name.strip()]
+            invalid = [name for name in selected_names if name not in valid_names]
+            if invalid:
+                QMessageBox.warning(
+                    self, "Rótulo inválido",
+                    "Os seguintes rótulos não existem neste repositório:\n- "
+                    + "\n- ".join(invalid)
+                    + "\n\nSelecione apenas rótulos disponíveis.")
+                return
+
+            self.state.run_mutation(
+                lambda: gh.issue_create(vals["title"], vals["body"], labels=vals["labels"]),
+                success_msg="Issue criada.", busy_msg="Criando issue…")
+
+        self.state.run(lambda: gh.label_list(limit=100), on_done=ask,
+                       busy_msg="Consultando rótulos disponíveis…")
 
     # --------------------------------------------------------------- Runs
     def _load_runs(self) -> None:
@@ -1024,7 +1243,7 @@ class GhPanel(QWidget):
             avatar = html.escape(contributor.get("avatar_url", ""))
             remote_rows += (
                 f"<li>"
-                + (f"<img src='{avatar}' width='20' height='20' style='vertical-align:middle;border-radius:50%;margin-right:6px'>"
+                + (f"<a href='octano-avatar://{login}' style='text-decoration:none'>[miniatura]</a> "
                    if avatar else "")
                 + (f"<a href='{profile}'>{login}</a>" if profile else login)
                 + f" — {count} contribuição(ões)</li>"
@@ -1075,7 +1294,7 @@ class GhPanel(QWidget):
 
     def _update_issue_buttons(self) -> None:
         on = self._current_row(self.issue_table) is not None
-        for b in (self.issue_close_btn, self.issue_web_btn):
+        for b in (self.issue_close_btn, self.issue_media_btn, self.issue_web_btn):
             b.setEnabled(on)
 
     def _update_run_buttons(self) -> None:

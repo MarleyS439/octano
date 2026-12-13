@@ -109,10 +109,35 @@ class Gh:
         except RuntimeError:
             return []
 
+    def label_list(self, limit: int = 100) -> list[dict]:
+        """Lista os rótulos válidos disponíveis no repositório atual.
+
+        Args:
+            `limit`: Número máximo de rótulos consultados.
+
+        Returns:
+            Lista de dicionários com `name`, `color` e `description`.
+        """
+        try:
+            return self._json(["label", "list", "--limit", str(limit), "--json",
+                               "name,color,description"]) or []
+        except RuntimeError:
+            return []
+
     def repo_clone(self, name_with_owner: str, dest: str) -> CommandResult:
         """Clona um repo do GitHub para `dest` (usa a autenticação do gh)."""
         return self.runner.run(["gh", "repo", "clone", name_with_owner, dest],
                                cwd=None, timeout=600, check=True)
+
+    def user_view(self, login: str) -> dict:
+        """Devolve dados públicos de um usuário para obter avatar e perfil."""
+        login = (login or "").strip()
+        if not login:
+            return {}
+        try:
+            return self._json(["api", f"users/{login}"])
+        except RuntimeError:
+            return {}
 
     def repo_contributors(self, limit: int = 20) -> list[dict]:
         """Lista os contribuidores públicos do repositório atual.
