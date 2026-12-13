@@ -212,8 +212,41 @@ def _configure_kde_theme() -> None:
         return
 
     os.environ.setdefault("QT_QPA_PLATFORMTHEME", "kde")
+
+    # "breeze" só é válido quando o plugin de estilo está disponível no ambiente.
+    # Em instalações isoladas/offscreen, um override inexistente pode desativar o
+    # estilo automaticamente ou produzir o aviso: invalid style override 'breeze'.
     if not os.environ.get("QT_STYLE_OVERRIDE"):
-        os.environ.setdefault("QT_STYLE_OVERRIDE", "breeze")
+        try:
+            from PySide6.QtWidgets import QStyleFactory
+            available = {name.lower() for name in QStyleFactory.keys()}
+
+            # Em instalações pipx, a execução pode usar PySide6 sem o plugin
+            # Breeze do sistema. Não definir o override nesses casos evita o
+            # aviso “invalid style override 'breeze'” e permite o fallback Qt.
+            style_directories = (
+                "/usr/lib/qt6/plugins/styles",
+                "/usr/lib64/qt6/plugins/styles",
+                "/usr/lib/x86_64-linux-gnu/qt6/plugins/styles",
+            )
+            try:
+                from PySide6.QtCore import QLibraryInfo
+                plugins_path = QLibraryInfo.path(
+                    QLibraryInfo.LibraryPath.PluginsPath
+                )
+                style_directories += (os.path.join(plugins_path, "styles"),)
+            except Exception:
+                pass
+
+            breeze_plugin_present = any(
+                os.path.isfile(os.path.join(directory, "breeze6.so"))
+                or os.path.isfile(os.path.join(directory, "breeze.so"))
+                for directory in style_directories
+            )
+            if "breeze" in available or breeze_plugin_present:
+                os.environ["QT_STYLE_OVERRIDE"] = "breeze"
+        except Exception:
+            pass
 
 
 def _run_gui(paths: list[str], foreground: bool = False) -> int:
