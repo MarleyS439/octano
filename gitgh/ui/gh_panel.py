@@ -7,12 +7,12 @@ from datetime import datetime
 from typing import Optional
 
 from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QBrush, QDesktopServices
+from PySide6.QtGui import QBrush, QColor, QDesktopServices, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
-    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QInputDialog, QMessageBox, QPlainTextEdit,
-    QPushButton, QScrollArea, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
-    QTextBrowser, QVBoxLayout, QWidget,
+    QAbstractItemView, QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QInputDialog, QMenu, QMessageBox,
+    QPlainTextEdit, QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QTabWidget,
+    QTextBrowser, QToolButton, QVBoxLayout, QWidget,
 )
 
 from ..core.i18n import t
@@ -136,39 +136,35 @@ class _CreateIssueDialog(QDialog):
         form = QFormLayout(self)
         self.title = QLineEdit()
 
-        label_container = QWidget()
-        label_layout = QVBoxLayout(label_container)
-        label_layout.setContentsMargins(0, 0, 0, 0)
-        label_layout.setSpacing(4)
-        self.label_checks: list[tuple[QCheckBox, str]] = []
+        self.label_button = QToolButton()
+        self.label_button.setText("Selecionar rótulos…")
+        self.label_button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+        self.label_button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.label_menu = QMenu(self.label_button)
+        self.label_button.setMenu(self.label_menu)
+        self.label_actions = []
 
         available = labels or []
-        if available:
-            label_scroll = QScrollArea()
-            label_scroll.setWidgetResizable(True)
-            label_scroll.setMaximumHeight(150)
-            label_scroll.setWidget(label_container)
+        for label in available:
+            name = str(label.get("name", "")).strip()
+            if not name:
+                continue
+            color = str(label.get("color", "cfd3d7")).strip().lstrip("#")
+            if len(color) != 6 or any(char not in "0123456789abcdefABCDEF" for char in color):
+                color = "cfd3d7"
+            description = str(label.get("description", "")).strip()
+            swatch = QPixmap(12, 12)
+            swatch.fill(QColor(f"#{color}"))
+            action = self.label_menu.addAction(QIcon(swatch), name)
+            action.setCheckable(True)
+            action.setToolTip(description or name)
+            action.toggled.connect(self._update_label_selection)
+            self.label_actions.append(action)
 
-            for label in available:
-                name = str(label.get("name", "")).strip()
-                if not name:
-                    continue
-                color = str(label.get("color", "cfd3d7")).strip("#")
-                if len(color) != 6:
-                    color = "cfd3d7"
-                description = str(label.get("description", "")).strip()
-                checkbox = QCheckBox(name)
-                checkbox.setToolTip(description or name)
-                checkbox.setStyleSheet(
-                    f"QCheckBox::indicator {{ width: 13px; height: 13px; }}"
-                    f"QCheckBox {{ color: #{color}; font-weight: bold; }}"
-                )
-                label_layout.addWidget(checkbox)
-                self.label_checks.append((checkbox, name))
-        else:
-            empty = QLabel("Nenhum rótulo disponível neste repositório.")
-            empty.setWordWrap(True)
-            label_layout.addWidget(empty)
+        if not self.label_actions:
+            empty = self.label_menu.addAction("Nenhum rótulo disponível neste repositório.")
+            empty.setEnabled(False)
+            self.label_button.setEnabled(False)
 
         self.manual_labels = QLineEdit()
         self.manual_labels.setPlaceholderText("rótulo adicional já existente (opcional)")
@@ -176,7 +172,7 @@ class _CreateIssueDialog(QDialog):
         self.body.setMinimumHeight(140)
 
         form.addRow("Título:", self.title)
-        form.addRow("Rótulos disponíveis:", label_scroll if available else label_container)
+        form.addRow("Rótulos disponíveis:", self.label_button)
         form.addRow("Rótulo manual:", self.manual_labels)
         form.addRow("Descrição:", self.body)
 
@@ -185,9 +181,24 @@ class _CreateIssueDialog(QDialog):
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
 
+    def _update_label_selection(self, _checked: bool = False) -> None:
+        """Atualiza o resumo do seletor e mantém a lista completa no tooltip."""
+        selected = [action for action in self.label_actions if action.isChecked()]
+        names = [action.text() for action in selected]
+        if not selected:
+            self.label_button.setText("Selecionar rótulos…")
+            self.label_button.setIcon(QIcon())
+        elif len(selected) == 1:
+            self.label_button.setText(names[0])
+            self.label_button.setIcon(selected[0].icon())
+        else:
+            self.label_button.setText(f"{len(selected)} rótulos selecionados")
+            self.label_button.setIcon(selected[0].icon())
+        self.label_button.setToolTip("\n".join(names) or "Selecionar rótulos disponíveis")
+
     def values(self) -> dict:
         """Devolve os campos preenchidos no formulário."""
-        selected = [name for checkbox, name in self.label_checks if checkbox.isChecked()]
+        selected = [action.text() for action in self.label_actions if action.isChecked()]
         manual = [name.strip() for name in self.manual_labels.text().split(",") if name.strip()]
         labels = list(dict.fromkeys(selected + manual))
         return {
